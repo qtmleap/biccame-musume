@@ -10,6 +10,7 @@ import {
   answerThresholds,
   draft,
   eventNameCell,
+  jobCardsOf,
   listJob,
   renderList,
   shintouAnswers
@@ -47,7 +48,7 @@ describe('Webhook管理画面の判定・通知表示', () => {
     expect(markup).not.toContain('href="/events/')
   })
 
-  test('全セルの中身は行内の基線に乗せず、上下中央に揃える', async () => {
+  test('カードのアカウント・下書き候補・未確定ステータスはカード内レイアウトを維持する', async () => {
     const markup = await renderList(
       [
         { ...listJob, eventId: null, eventTitle: null, draft },
@@ -55,29 +56,17 @@ describe('Webhook管理画面の判定・通知表示', () => {
       ],
       0.9
     )
-    const rows = [...markup.matchAll(/<tr\b[^>]*>.*?<\/tr>/g)]
-      .map((match) => match[0])
-      .filter((row) => row.includes('<td'))
-    expect(rows).toHaveLength(2)
-    for (const row of rows) {
-      const cells = [...row.matchAll(/<td\b[^>]*>.*?<\/td>/g)].map((match) => match[0])
-      expect(cells).toHaveLength(9)
-      // ui/table の TableCell が align-middle を持ち、セル直下の要素に inline-flex を使わない。
-      // （Badge は inline-flex を持つが、flex コンテナ内では flex アイテムになり基線に乗らない。）
-      for (const cell of cells) {
-        expect(cell).toContain('align-middle')
-        expect(cell).not.toMatch(/^<td\b[^>]*>\s*<[a-z]+\b[^>]*class="[^"]*inline-flex/)
-      }
-      // アカウント列のリンクはブロックのflexにして、アバターを上下中央に揃える。
-      const link = cells[0]?.match(/<a\b[^>]*class="([^"]*)"/)?.[1]
-      expect(link?.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-center']))
+    const cards = jobCardsOf(markup)
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const accountLink = card.querySelector('[data-field="account"]')?.getAttribute('class')
+      expect(accountLink?.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-center']))
     }
-    // 下書きタイトルと「候補」バッジは同じ行に並べ、折り返さない。
-    const draftRow = rows[0]?.match(/<div\b[^>]*class="([^"]*)"[^>]*>新東たん/)?.[1]
-    expect(draftRow?.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-center', 'whitespace-nowrap']))
-    // 未確定のステータスにtitleとmutedを付けても、セルのalign-middleは保たれる。
-    const status = rows[1] === undefined ? undefined : [...rows[1].matchAll(/<td\b[^>]*>.*?<\/td>/g)][6]?.[0]
-    expect(status).toContain('align-middle')
+    // 下書きタイトルと「候補」バッジは折り返し可能な flex 行に並べる。
+    const draftRow = cards[0]?.querySelector('[data-field="event-name"] > div')?.getAttribute('class')
+    expect(draftRow?.split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'items-center']))
+    // 未確定のステータスに title と muted が付く。
+    const status = cards[1]?.querySelector('[data-field="post-status"]')?.outerHTML
     expect(status).toContain('text-muted-foreground')
     expect(status).toContain('title=')
   })
@@ -90,7 +79,7 @@ describe('Webhook管理画面の判定・通知表示', () => {
     const untitled = await renderList([
       { ...listJob, eventId: null, eventTitle: null, draft: { characterIds: [], stores: [], conditions: [] } }
     ])
-    expect(eventNameCell(untitled)).toContain('>—</td>')
+    expect(eventNameCell(untitled)).toContain('>—</span>')
     expect(untitled).not.toContain('候補')
   })
 

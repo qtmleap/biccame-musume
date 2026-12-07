@@ -39,6 +39,7 @@ export const WebhookHistory: Story = {
       sources: [
         'workers/web/src/app/routes/admin/webhooks/index.tsx#Route',
         'workers/web/src/app/components/admin/webhook-job-list.tsx#WebhookJobList',
+        'workers/web/src/app/components/admin/webhook-job-card.tsx#WebhookJobCard',
         'workers/web/src/app/components/admin/webhook-status-badge.tsx#WebhookStatusBadge'
       ]
     }

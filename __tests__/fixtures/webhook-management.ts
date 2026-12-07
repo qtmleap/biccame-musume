@@ -6,6 +6,7 @@ import type { WebhookJob } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createStore, Provider } from 'jotai'
+import { parse } from 'node-html-parser'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { INITIAL_WEBHOOK_FILTER, type WebhookFilter, webhookFilterAtom } from '@/atoms/webhook-filter-atom'
@@ -147,9 +148,14 @@ export const renderDetail = async (
   }
 }
 
-export const statusCell = (markup: string) => [...markup.matchAll(/<td\b[^>]*>.*?<\/td>/g)][6]?.[0]
+export const jobCardsOf = (markup: string) => parse(markup).querySelectorAll('[data-slot="webhook-job-card"]')
 
-export const eventNameCell = (markup: string) => [...markup.matchAll(/<td\b[^>]*>.*?<\/td>/g)][7]?.[0]
+export const cardField = (markup: string, field: string) =>
+  parse(markup).querySelector(`[data-slot="webhook-job-card"] [data-field="${field}"]`)?.outerHTML
+
+export const statusCell = (markup: string) => cardField(markup, 'post-status')
+
+export const eventNameCell = (markup: string) => cardField(markup, 'event-name')
 
 export const answerThresholds = { eventThreshold: 0.9, fieldThreshold: 0.9, ignoreThreshold: 0.5 }
 
@@ -160,9 +166,6 @@ export const shintouAnswers: Record<string, ClefAnswer> = {
   start_date: { type: 'choice', choice: 'd20261019', probabilities: { d20261019: 0.9943, none: 0.004 } },
   condition: { type: 'choice', choice: 'purchase', probabilities: { purchase: 0.9813, none: 0.01 } }
 }
-
-export const answerRows = (markup: string) =>
-  [...markup.matchAll(/<tr\b[^>]*>.*?<\/tr>/g)].map((match) => match[0]).filter((row) => row.includes('<td'))
 
 export const draft = { characterIds: [], title: '新東たん アクリルスタンド配布', stores: ['shintou'], conditions: [] }
 
