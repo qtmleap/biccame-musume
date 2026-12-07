@@ -434,12 +434,12 @@ describe('event detect api', () => {
   })
 
   test('キーワードは GET でも POST でも救済語の寄与を含む同じ形で返す', async () => {
-    // 投稿 4 は除外語（体験会）に当たるが、救済語（アクキー）を含むので通過する
-    const { call } = setup([post('4', '体験会でアクキーを配布します', { createdAt: '2026-06-03T01:00:00.000Z' })])
+    // 投稿 4 は除外語（体験会）に当たるが、救済語（名刺）を含むので通過する
+    const { call } = setup([post('4', '体験会で名刺を配布します', { createdAt: '2026-06-03T01:00:00.000Z' })])
     const got = KeywordsResponseSchema.safeParse(await (await call('/api/keywords')).json())
     expect(got.success).toBe(true)
-    expect(got.data?.rescues.find((stat) => stat.keyword === 'アクキー')).toEqual({
-      keyword: 'アクキー',
+    expect(got.data?.rescues.find((stat) => stat.keyword === '名刺')).toEqual({
+      keyword: '名刺',
       kind: 'keyword',
       posts: 1,
       onlyPosts: 1,
@@ -459,7 +459,7 @@ describe('event detect api', () => {
         })
       ).json()
     )
-    expect(withoutExclude.data?.rescues.find((stat) => stat.keyword === 'アクキー')).toMatchObject({ posts: 0 })
+    expect(withoutExclude.data?.rescues.find((stat) => stat.keyword === '名刺')).toMatchObject({ posts: 0 })
   })
 
   test('charts はスキーマどおりの形で、判定・D1・エミュレート結果を集計して返す', async () => {

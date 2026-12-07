@@ -1,15 +1,12 @@
 import { enqueueWebhookJob, insertWebhookJob } from '@api/services/webhook-jobs'
 import { readWebhookBody, verifyWebhookSignature } from '@api/services/webhook-signature'
 import type { Bindings } from '@api/types/bindings'
-import { buildRescueTerms, classifyPost } from '@biccame/shared/event-detect/filter'
+import { filterWebhookPost } from '@biccame/shared/event-detect/detection'
 import { normalizeWebhookPayload } from '@biccame/shared/event-detect/webhook'
-import { botStores } from '@biccame/shared/stores'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 
 const routes = new Hono<{ Bindings: Bindings }>()
-const storeAccounts = new Set(botStores.map((store) => store.twitter_id.toLowerCase()))
-const rescueTerms = buildRescueTerms(botStores.map((store) => store.name))
 
 routes.post('/', async (c) => {
   c.header('Cache-Control', 'no-store')
@@ -35,7 +32,7 @@ routes.post('/', async (c) => {
     })()
     if (!parsed.success) return c.json({ message: 'Invalid webhook payload' }, 400)
     const post = parsed.data
-    const verdict = classifyPost(post, { storeAccounts, rescueTerms })
+    const verdict = filterWebhookPost(post)
     const job = await insertWebhookJob(c.env, post, verdict.reason)
     if (job.status === 'ignored' || job.status === 'held' || job.status === 'registered') {
       return c.json({ status: job.status, postId: job.postId }, 200)

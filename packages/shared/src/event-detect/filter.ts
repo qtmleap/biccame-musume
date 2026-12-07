@@ -18,6 +18,7 @@ export const KEYWORD_GROUPS = {
     'アクリルキーホルダー',
     'アクスタ',
     'アクリルスタンド',
+    'アクリルコースター',
     '缶バッジ',
     '缶バッチ',
     'ステッカー',
@@ -62,15 +63,26 @@ export const EXCLUDE_GROUPS = {
     '予約',
     '受付',
     '抽選販売',
+    '先着販売',
+    '先着券',
     '当選',
     '入荷',
     '販売中',
     '価格',
     '製品',
     '新製品',
+    '新商品',
+    '対象商品',
+    'おすすめ商品',
     'お品切れ',
     '品切れ',
-    'ご本人様'
+    'ご本人様',
+    '査定',
+    '買取',
+    'ご成約',
+    '売場',
+    '営業は終了',
+    '巡回終了'
   ],
   games: [
     'カードゲーム',
@@ -97,12 +109,11 @@ export const EXCLUDE_GROUPS = {
     'PC',
     'ドライヤー',
     'イヤホン',
-    'カメラコーナー',
-    'おもちゃコーナー',
-    'ゲームコーナー',
-    '家電コーナー',
+    'コーナー',
     'リフォーム',
     '携帯',
+    '格安SIM',
+    'MNP',
     '相談',
     '取り扱い',
     '取扱い',
@@ -118,14 +129,22 @@ export const EXCLUDE_GROUPS = {
     '実演',
     '試食',
     '試飲',
+    '試着',
+    '試遊',
+    '試乗',
     '体感',
+    'セミナー',
+    'ワークショップ',
+    '相談会',
     'メーカー',
     'セール',
     'お買い得',
     '特価',
     'キャッシュバック',
+    '還元',
     'クーポン',
     'キャンペーン',
+    'タイアップ',
     '抽選',
     'ガラポン',
     '景品',
@@ -135,15 +154,37 @@ export const EXCLUDE_GROUPS = {
     'グッズ',
     'POPUP',
     '撮影会',
+    '撮影イベント',
+    'グリーティング',
     'サイン会',
+    'シール交換会',
+    '参加券',
+    '参加チケット',
     'ガンプラ',
     'フィギュア',
     'うちわ',
     'チラシ',
+    'カレンダー',
+    'カタログ',
+    'パンフレット',
     'お子様',
     '夏休み',
     '買得',
-    'フライデー'
+    'フライデー',
+    'BLACKFRIDAY',
+    'ポップコーン',
+    '駄菓子',
+    'おかしつめほうだい',
+    'おかし詰め放題',
+    'コンテスト',
+    'アンケート',
+    'スタンディパネル',
+    '館内放送',
+    '館内ナレーション',
+    'イベントスペース',
+    'イベント会場',
+    'イベントブース',
+    'ビックのイベント情報'
   ]
 } as const
 
@@ -161,24 +202,21 @@ function toExcludeGroup(value: string): ExcludeGroup {
 }
 
 /**
- * ビッカメ娘のノベルティに固有の語。これを含む投稿は除外語があっても除外しない。
+ * ビッカメ娘の企画・ノベルティに固有の語。これを含む投稿は除外語があっても除外しない。
  * このほかにキャラクター名（○○たん）も救済語として扱う（buildRescueTerms）。
+ * アクスタ・アクキー・缶バッジ・ノベルティ等の一般的な物販・販促語は他IPやメーカー販促の
+ * 誤通過を大量に招くため救済語に入れない。
  */
 export const RESCUE_KEYWORDS = [
   'ビッカメ娘',
   'ビッ旅',
   // キャラクターの誕生記念（爆誕記念ポストカード・爆誕祭など）。2016〜2023 年の投稿で除外語に落ちていた（この語だけで残るのは 98 件、うち 81 件が 2018 年）
   '爆誕',
+  // キャラ名を省略した「擬人化○周年」告知（キャンペーン等の除外語と共起しうる）を保護する
+  '擬人化',
   // アキバたんの月替わり配布物。セール告知と同じ投稿に書かれることがある
   'ポストカードカレンダー',
-  '名刺',
-  'アクキー',
-  'アクリルキーホルダー',
-  'アクスタ',
-  'アクリルスタンド',
-  '缶バッジ',
-  '缶バッチ',
-  'ノベルティ'
+  '名刺'
 ] as const
 
 /**
@@ -277,6 +315,46 @@ export type ClassifyOptions = {
   disabledExcludes?: ReadonlySet<string>
 }
 
+/** 「コラボ名刺はございません」等の打ち消し表現は景品・救済語として扱わない。 */
+const NEGATED_CARD_PATTERN = /(?:コラボ)?名刺(?:の配布)?(?:は|が)(?:ございません|ありません)/g
+
+/** ハッシュタグのみに現れる汎用語（#イベント 等）を本文語と区別する。 */
+const HASHTAG_PATTERN = /[#＃]\S+/g
+
+/** 日常会話でも頻出するため単独では通過根拠にしない配布語。 */
+const WEAK_GIVE_KEYWORDS: ReadonlySet<string> = new Set(['ゲット', '貰える', 'もらえる'])
+
+/** 除外語があっても単独で救済根拠になるビッカメ娘イベント固有語。 */
+const STRONG_RESCUE_TERMS: ReadonlySet<string> = new Set(['擬人化', 'ビッ旅', '爆誕', '名刺'])
+
+const stripNegatedCardMentions = (normalized: string): string => normalized.replace(NEGATED_CARD_PATTERN, '')
+
+/**
+ * 開始・終了の汎用語（イベント・開始・終了等）や日常語（ゲット・貰える等）だけでは配布イベントの手掛かりにならない。
+ * 配布物・明確な配布方法・購入条件、または本文（ハッシュタグ外）に語を伴う救済語があるときだけ通過対象にする。
+ */
+const hasActionableHit = (
+  hits: readonly KeywordHit[],
+  rescueHits: readonly string[],
+  hasBodyKeyword: boolean
+): boolean =>
+  hits.some(
+    (hit) =>
+      hit.group === 'item' ||
+      hit.group === 'condition' ||
+      (hit.group === 'give' && !WEAK_GIVE_KEYWORDS.has(hit.keyword))
+  ) ||
+  (rescueHits.length > 0 && hasBodyKeyword)
+
+/**
+ * 除外語がある投稿を救済できるか。キャラ名や「ビッカメ娘」だけの言及で通常商材（予約・相談会・アンケート等）を
+ * 救済しないよう、配布物・配布方法・購入条件・イベント固有救済語のいずれかが揃ったときだけ救済する。
+ */
+const canRescueFromExclude = (hits: readonly KeywordHit[], rescueHits: readonly string[]): boolean =>
+  rescueHits.length > 0 &&
+  (hits.some((hit) => hit.group === 'item' || hit.group === 'give' || hit.group === 'condition') ||
+    rescueHits.some((term) => STRONG_RESCUE_TERMS.has(term)))
+
 /**
  * 1 件の投稿を判定する。
  */
@@ -284,19 +362,23 @@ export const classifyPost = (
   post: Pick<DetectPost, 'kind' | 'screenName' | 'replyTo' | 'text'>,
   options: ClassifyOptions
 ): Verdict => {
-  const normalized = normalizeText(post.text)
+  const normalized = stripNegatedCardMentions(normalizeText(post.text))
   const hits = matchKeywords(normalized, options.disabled)
   const structural = structuralDropReason(post, options.storeAccounts)
   if (structural) return { reason: structural, hits, excludeHits: [], rescueHits: [], strong: false }
   const excludeHits = matchExcludes(normalized, options.disabledExcludes)
   const rescueHits = options.rescueTerms.filter((term) => normalized.includes(term))
+  const bodyWithoutTags = stripNegatedCardMentions(normalizeText(post.text.replace(HASHTAG_PATTERN, ' ')))
+  const hasBodyKeyword = matchKeywords(bodyWithoutTags, options.disabled).length > 0
   const strong = hits.length > 0 && isStrongSignal(hits, normalized)
   const reason =
     hits.length === 0
       ? 'no_keyword'
-      : excludeHits.length > 0 && rescueHits.length === 0
+      : excludeHits.length > 0 && !canRescueFromExclude(hits, rescueHits)
         ? 'excluded_keyword'
-        : undefined
+        : !hasActionableHit(hits, rescueHits, hasBodyKeyword)
+          ? 'no_keyword'
+          : undefined
   return { reason, hits, excludeHits, rescueHits, strong }
 }
 

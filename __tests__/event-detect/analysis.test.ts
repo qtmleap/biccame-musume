@@ -442,11 +442,11 @@ describe('postStats', () => {
 })
 
 describe('rescueStats', () => {
-  // 10: 名刺だけで救済・正解 / 11: 名刺とアクキーの 2 語で救済 / 12: キャラクター名だけで救済
+  // 10: 名刺だけで救済・正解 / 11: 名刺とビッ旅の 2 語で救済 / 12: キャラクター名だけで救済
   // 20: 除外語なし / 21: 救済語なしで除外 / 22: リツイート / 23: 店舗外アカウント / 24: キーワードなし
   const posts = [
     post('10', '体験会で名刺を配布します'),
-    post('11', '体験会でアクキーと名刺を配布します'),
+    post('11', '体験会でビッ旅の名刺を配布します'),
     post('12', '体験会で例たんのステッカー配布'),
     post('20', '名刺を配布します'),
     post('21', '体験会でステッカー配布'),
@@ -461,21 +461,21 @@ describe('rescueStats', () => {
   test('除外語と救済語を両方含む通過投稿だけを数える', () => {
     // 20 は除外語なし、21 は救済語なしで除外、22〜24 は構造かキーワードで落ちている
     expect(statOf('名刺')).toMatchObject({ posts: 2 })
-    expect(statOf('アクキー')).toMatchObject({ posts: 1 })
+    expect(statOf('ビッ旅')).toMatchObject({ posts: 1 })
     expect(statOf('例たん')).toMatchObject({ posts: 1 })
     expect(stats.reduce((total, stat) => total + stat.posts, 0)).toBe(4)
   })
 
   test('救済語が 2 つ当たる投稿は単独に入らない', () => {
-    // 11 は名刺とアクキーが当たる。どちらを外しても残るので、どちらの単独にも数えない
+    // 11 は名刺とビッ旅が当たる。どちらを外しても残るので、どちらの単独にも数えない
     expect(statOf('名刺')).toMatchObject({ posts: 2, onlyPosts: 1 })
-    expect(statOf('アクキー')).toMatchObject({ posts: 1, onlyPosts: 0 })
+    expect(statOf('ビッ旅')).toMatchObject({ posts: 1, onlyPosts: 0 })
     expect(statOf('例たん')).toMatchObject({ posts: 1, onlyPosts: 1 })
   })
 
   test('救済した投稿のうち正解を数える', () => {
     expect(statOf('名刺')).toMatchObject({ gold: 1 })
-    expect(statOf('アクキー')).toMatchObject({ gold: 0 })
+    expect(statOf('ビッ旅')).toMatchObject({ gold: 0 })
     expect(statOf('例たん')).toMatchObject({ gold: 0 })
   })
 
@@ -487,7 +487,7 @@ describe('rescueStats', () => {
   })
 
   test('救済した投稿の降順、同数は語の昇順で並べる', () => {
-    expect(stats.slice(0, 3).map((stat) => stat.keyword)).toEqual(['名刺', 'アクキー', '例たん'])
+    expect(stats.slice(0, 3).map((stat) => stat.keyword)).toEqual(['名刺', 'ビッ旅', '例たん'])
     const empty = stats.filter((stat) => stat.posts === 0).map((stat) => stat.keyword)
     expect(empty).toEqual([...empty].sort())
   })

@@ -172,7 +172,7 @@ describe('Webhook管理画面の判定・通知表示', () => {
     const post = {
       ...listJob.post,
       screenName: 'bicpkanhonten',
-      text: 'カタログギフトをプレゼント。無くなり次第終了！'
+      text: '限定ノベルティを先着で配布します。無くなり次第終了！'
     }
     expect(webhookKeywordLabel(post)).toBe('一致')
     const markup = await renderList([

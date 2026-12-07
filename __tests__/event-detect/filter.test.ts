@@ -100,6 +100,28 @@ describe('classifyPost', () => {
     expect(verdict.strong).toBe(false)
   })
 
+  test('アクリルコースターは景品キーワードとして通過する', () => {
+    const verdict = classifyPost(post({ text: 'アクリルコースター残数は2個です。無くなり次第終了' }), options)
+    expect(verdict.reason).toBeUndefined()
+    expect(verdict.hits.map((hit) => hit.keyword)).toEqual(['アクリルコースター', '終了', '無くなり'])
+  })
+
+  test.each([
+    '📢本日もイベント開催中です‼',
+    '日程記載忘れてました💦12/5(土)から開始です‼',
+    '今日からスタートしてるで〜',
+    'いい加減迷わなくなりそう'
+  ])('配布物・配布方法・救済語が無い開始/終了語のみの投稿「%s」は no_keyword で落とす', (text) => {
+    const verdict = classifyPost(post({ text }), options)
+    expect(verdict.reason).toBe('no_keyword')
+  })
+
+  test('開始/終了語のみでもビッカメ娘の救済語があれば通過する', () => {
+    const verdict = classifyPost(post({ text: '例たんイベント開催中！' }), options)
+    expect(verdict.reason).toBeUndefined()
+    expect(verdict.rescueHits).toEqual(['例たん'])
+  })
+
   test('爆誕だけではキーワードにならず、救済語としてだけ働く', () => {
     expect(classifyPost(post({ text: 'ついに爆誕しました！' }), options).reason).toBe('no_keyword')
     const verdict = classifyPost(post({ text: '爆誕記念のフェアを本日スタート' }), options)
@@ -124,10 +146,42 @@ describe('除外語', () => {
     ])
   })
 
-  test('救済語（名刺・アクスタ等）があれば除外語があっても通過する', () => {
-    const verdict = classifyPost(post({ text: '仲良しフェア開催！アクスタを配布します' }), options)
+  test.each([
+    ['名刺', '仲良しフェア開催！名刺を配布します'],
+    ['擬人化', 'キャンペーン中に被せてごめんなさい。擬人化9周年でアクキー配布します']
+  ])('ビッカメ娘固有の救済語「%s」があれば除外語があっても通過する', (rescue, text) => {
+    const verdict = classifyPost(post({ text }), options)
     expect(verdict.reason).toBeUndefined()
-    expect(verdict.rescueHits).toEqual(['アクスタ'])
+    expect(verdict.rescueHits).toEqual([rescue])
+  })
+
+  test.each([
+    'SEIKOウォッチキャンペーン開催！時計コーナーで試着するとステッカーとノベルティをプレゼント',
+    '人気アニメのミニアクリルスタンドが2階おもちゃコーナーに入荷！好評販売中です',
+    '人気ゲームのアクスタ・缶バッジがキャラクターグッズコーナーに入荷しました',
+    'Nintendo Switch予約受付中！店舗特典のアクリルキーホルダー付き'
+  ])('汎用グッズ・ノベルティ語だけでは除外語を含む販促投稿を救済しない: %s', (text) => {
+    const verdict = classifyPost(post({ text }), options)
+    expect(verdict.reason).toBe('excluded_keyword')
+    expect(verdict.rescueHits).toEqual([])
+  })
+
+  test.each([
+    'ビックカメラグループオリジナル2027年日本地図カレンダー好評配布中！お一人様1枚まで',
+    'おもちゃ＆ゲームカタログ配布スタート！',
+    'カメラセミナー開催！先着で参加券を配布中',
+    '話題の新商品 先着販売いたします！先着券を9:15より配布します',
+    '対象商品（13万円以上）をご試着・ご購入でノベルティをプレゼント',
+    '21時をもって本日の営業は終了しました',
+    '一眼デジカメの査定金額5千円以上でさらに増額！買取カウンターへ'
+  ])('追加した一般店舗・販促の除外語で excluded_keyword になる: %s', (text) => {
+    const verdict = classifyPost(post({ text }), options)
+    expect(verdict.reason).toBe('excluded_keyword')
+  })
+
+  test('カレンダーや買取を含んでもビッカメ娘の救済語があれば通過する', () => {
+    expect(classifyPost(post({ text: '例たん12月カレンダー名刺を配布します' }), options).reason).toBeUndefined()
+    expect(classifyPost(post({ text: '買取サービスご利用で限定例たん名刺プレゼント' }), options).reason).toBeUndefined()
   })
 
   test('キャラクター名（○○たん）も救済語になる', () => {
@@ -184,6 +238,33 @@ describe('除外語', () => {
       disabledExcludes: new Set(['週末'])
     })
     expect(verdict.reason).toBeUndefined()
+  })
+
+  test('「コラボ名刺はございません」などの打ち消し文は名刺ヒットにせず相談会を除外する', () => {
+    const verdict = classifyPost(
+      post({ text: '料金相談会の告知！MNP限定ポイント増額 ※例たんのパネル、コラボ名刺はございません。 #格安SIM' }),
+      options
+    )
+    expect(verdict.reason).toBe('no_keyword')
+    expect(verdict.hits).toEqual([])
+  })
+
+  test('除外語がある投稿は配布語・購入条件・イベント固有救済語が無い限りキャラ名だけで救済しない', () => {
+    const game = classifyPost(
+      post({ text: '#例たんエンタ通信 新作ゲーム予約開始！ゲームコーナーにて予約受付中' }),
+      options
+    )
+    expect(game.reason).toBe('excluded_keyword')
+    const survey = classifyPost(post({ text: 'アンケート終了です！スマホでビッカメ娘をチェック' }), options)
+    expect(survey.reason).toBe('excluded_keyword')
+  })
+
+  test('日常語（ゲット・貰える）単独やハッシュタグのみの #イベント は通過させない', () => {
+    expect(classifyPost(post({ text: '帰りにコンビニで肉まんをゲットするよ' }), options).reason).toBe('no_keyword')
+    expect(classifyPost(post({ text: '応援しながら元気を貰える推し活って最高' }), options).reason).toBe('no_keyword')
+    expect(classifyPost(post({ text: 'どうぞよろしむ～ #例たん #イベント #BICSIM' }), options).reason).toBe(
+      'no_keyword'
+    )
   })
 })
 
