@@ -23,22 +23,22 @@ import {
 
 describe('受信履歴の絞り込みツールバーと並べ替え', () => {
   const toolbar = (markup: string) => markup.match(/<fieldset\b[^>]*aria-label="絞り込み"[^>]*>.*?<\/fieldset>/)?.[0]
-  const confidenceHeader = (markup: string) =>
-    [...markup.matchAll(/<th\b[^>]*>.*?<\/th>/g)].map((match) => match[0]).find((cell) => cell.includes('>精度'))
+  const confidenceSortButton = (markup: string) =>
+    [...markup.matchAll(/<button\b[^>]*data-control="confidence-sort"[^>]*>.*?<\/button>/g)][0]?.[0]
   // 条件なし（NO_WEBHOOK_FILTER）を土台に上書きする。既定（判定は一致）が混ざると、判定の違いが検証から消えるため。
   const filterWith = (overrides: Partial<WebhookFilter>): WebhookFilter => ({ ...NO_WEBHOOK_FILTER, ...overrides })
   const selectValues = (bar: string | undefined) =>
     bar === undefined ? [] : [...bar.matchAll(/data-slot="select-value"[^>]*>(.*?)<\/span>/g)].map((match) => match[1])
 
-  test('表の上に、期間・判定・ステータス・条件をクリアをこの順で同じ場所に出し、精度の絞り込みは出さない', async () => {
+  test('カード一覧の上に、ビッカメ娘・判定・期間・検出結果・ステータス・条件をクリアをこの順で出し、精度の絞り込みは出さない', async () => {
     const markup = await renderList([listJob], 0.9)
     const bar = toolbar(markup)
     expect(bar).toBeDefined()
     const labels = [
       'aria-label="ビッカメ娘"',
-      'aria-label="検出結果"',
-      'aria-label="期間"',
       'aria-label="判定"',
+      'aria-label="期間"',
+      'aria-label="検出結果"',
       'aria-label="ステータス"',
       '条件をクリア'
     ]
@@ -53,10 +53,10 @@ describe('受信履歴の絞り込みツールバーと並べ替え', () => {
     expect(bar).not.toContain('<input')
     expect(markup).not.toContain('aria-label="精度 下限 %"')
     expect(markup).not.toContain('aria-label="精度 上限 %"')
-    // ツールバーは表より前にある。
-    expect(markup.indexOf('aria-label="絞り込み"')).toBeLessThan(markup.indexOf('<table'))
-    // 既定の選択は、期間は「すべて」、判定は「一致」、ステータスは「すべて」。
-    expect(selectValues(bar)).toEqual(['すべて', 'すべて', 'すべて', '一致', 'すべて'])
+    // ツールバーはカード一覧より前にある。
+    expect(markup.indexOf('aria-label="絞り込み"')).toBeLessThan(markup.indexOf('data-slot="webhook-job-list"'))
+    // 既定の選択は、判定は「一致」、それ以外は「すべて」。
+    expect(selectValues(bar)).toEqual(['すべて', '一致', 'すべて', 'すべて', 'すべて'])
   })
 
   test('選択したキャラクターをアカウント列と同じ名前で表示する', async () => {
@@ -93,7 +93,7 @@ describe('受信履歴の絞り込みツールバーと並べ替え', () => {
   test('絞り込みの値は選択中の表示に出す', async () => {
     const filter = filterWith({ range: '24h', verdict: 'excluded', postStatus: 'ongoing' })
     const bar = toolbar(await renderList([listJob], 0.9, undefined, { filter }))
-    expect(selectValues(bar)).toEqual(['すべて', 'すべて', '直近24時間', '除外', '継続'])
+    expect(selectValues(bar)).toEqual(['すべて', '除外', '直近24時間', 'すべて', '継続'])
     for (const [postStatus, label] of [
       ['announce', '告知'],
       ['start', '開始'],
@@ -135,47 +135,47 @@ describe('受信履歴の絞り込みツールバーと並べ替え', () => {
     }
   })
 
-  test('精度の見出しはボタンで、並べ替えの向きを aria-sort と矢印アイコンで示す', async () => {
+  test('精度の並べ替えボタンは並べ替えの向きを data-sort・aria-pressed・矢印アイコンで示す', async () => {
     const cases = [
-      [INITIAL_WEBHOOK_FILTER, 'none', 'lucide-arrow-up-down'],
-      [filterWith({ sort: 'confidence', order: 'desc' }), 'descending', 'lucide-arrow-down'],
-      [filterWith({ sort: 'confidence', order: 'asc' }), 'ascending', 'lucide-arrow-up']
+      [INITIAL_WEBHOOK_FILTER, 'none', 'false', 'lucide-arrow-up-down'],
+      [filterWith({ sort: 'confidence', order: 'desc' }), 'descending', 'true', 'lucide-arrow-down'],
+      [filterWith({ sort: 'confidence', order: 'asc' }), 'ascending', 'true', 'lucide-arrow-up']
     ] as const
-    for (const [filter, ariaSort, icon] of cases) {
-      const header = confidenceHeader(await renderList([listJob], 0.9, undefined, { filter }))
-      expect(header).toContain(`aria-sort="${ariaSort}"`)
-      expect(header).toContain('<button')
-      expect(header).toContain(icon)
+    for (const [filter, sortState, pressed, icon] of cases) {
+      const button = confidenceSortButton(await renderList([listJob], 0.9, undefined, { filter }))
+      expect(button).toContain(`data-sort="${sortState}"`)
+      expect(button).toContain(`aria-pressed="${pressed}"`)
+      expect(button).toContain(icon)
       // 矢印アイコンは装飾。ボタンの名前は「精度」だけ。
-      expect(header).toContain('aria-hidden="true"')
-      expect(header).toMatch(/>精度<svg/)
+      expect(button).toContain('aria-hidden="true"')
+      expect(button).toMatch(/>精度<svg/)
     }
   })
 
-  test('精度の見出しボタンは行内で右寄せの数値列に揃い、操作の説明を title に持つ', async () => {
-    const header = confidenceHeader(await renderList([listJob], 0.9))
-    expect(header).toContain('aria-sort="none"')
-    expect(header).toContain('text-right')
-    expect(header).toContain('title="精度の高い順に並べ替え"')
-    const high = confidenceHeader(
+  test('精度の並べ替えボタンは操作の説明を title に持つ', async () => {
+    const initial = confidenceSortButton(await renderList([listJob], 0.9))
+    expect(initial).toContain('data-sort="none"')
+    expect(initial).toContain('title="精度の高い順に並べ替え"')
+    const high = confidenceSortButton(
       await renderList([listJob], 0.9, undefined, { filter: filterWith({ sort: 'confidence', order: 'desc' }) })
     )
     expect(high).toContain('title="精度の低い順に並べ替え"')
-    const low = confidenceHeader(
+    const low = confidenceSortButton(
       await renderList([listJob], 0.9, undefined, { filter: filterWith({ sort: 'confidence', order: 'asc' }) })
     )
     expect(low).toContain('title="日時の新しい順に戻す"')
   })
 
-  test('0件でも先があるときは続きを検索できる旨を、先が無いときは従来の文言を出す', async () => {
+  test('0件でも先があるときは続きを検索できる旨を、先が無いときは従来の文言を空状態カードに出す', async () => {
     const more = await renderList([], 0.9, undefined, { nextCursor: '1000000000000000001' })
     expect(more).toContain('この範囲には条件に合う履歴がありません。「次へ」で続きを検索できます。')
     expect(more).not.toContain('受信履歴はありません。')
+    expect(more).toContain('data-slot="webhook-job-empty"')
+    expect(more).not.toContain('data-slot="webhook-job-list"')
     const none = await renderList([], 0.9)
     expect(none).toContain('受信履歴はありません。')
     expect(none).not.toContain('続きを検索できます')
-    // どちらも8列をまたぐ。
-    expect(more).toContain('colSpan="9"')
+    expect(none).toContain('data-slot="webhook-job-empty"')
   })
 
   test('更新・前へ・次へと同じく、ツールバーのボタンも枠線色は共通テーマ色', async () => {
@@ -246,13 +246,13 @@ describe('候補の表示名', () => {
     const markup = await renderList([{ ...listJob, candidates }])
     const cell = eventNameCell(markup)
     // 抽出名のみ → 抽出名、登録候補あり → AI が付けた題(抽出名ではない)、登録済み → 登録イベントの題。
-    expect(cell).toContain('<span>抽出名のみ</span>')
-    expect(cell).toContain('<span>AI が付けた題</span>')
+    expect(cell).toContain('>抽出名のみ</span>')
+    expect(cell).toContain('>AI が付けた題</span>')
     expect(cell).not.toContain('登録候補あり')
     expect(cell).toMatch(
       /<a\b[^>]*href="\/events\/550e8400-e29b-41d4-a716-446655440000"[^>]*>紐付け先の実イベント名<\/a>/
     )
-    expect(cell).not.toContain('<span>登録済み</span>')
+    expect(cell).not.toContain('text-muted-foreground">登録済み</span>')
   })
 })
 
@@ -266,7 +266,7 @@ describe('項目別のしきい値の反映', () => {
   test('受信履歴の未確定は status の項目別しきい値（共通値ではない）で決まる', async () => {
     // 共通値 90% でも、status が 80% なら 0.85 は確定として通常表示する。
     const confirmed = await renderList([announce(0.85)], 0.9, { status: 0.8 })
-    expect(statusCell(confirmed)).toContain('>告知</td>')
+    expect(statusCell(confirmed)).toContain('>告知</span>')
     expect(statusCell(confirmed)).not.toContain('text-muted-foreground')
     expect(statusCell(confirmed)).not.toContain('title=')
     // status を 90% にすると、同じ 0.85 が未確定になり、理由に status のしきい値を出す。
@@ -323,10 +323,12 @@ test('一覧と詳細は一部登録・一部保留を配布物ごとに表示�
   expect(list).toContain('ハロウィン限定名刺')
   expect(list).toContain('ハロウィンアクキー')
   const cell = eventNameCell(list)
-  expect(cell).toContain('title="登録済み"')
-  expect(cell).toContain('title="保留"')
-  expect(cell).toContain('<span class="sr-only">登録済み</span>')
-  expect(cell).toContain('<span class="sr-only">保留</span>')
+  expect(cell).toContain('href="/events/550e8400-e29b-41d4-a716-446655440000"')
+  expect(cell).toContain('text-muted-foreground">ハロウィン限定名刺</span>')
+  expect(cell).not.toContain('連携済')
+  expect(cell).not.toContain('未連携')
+  expect(cell).not.toContain('lucide-scan-search')
+  expect(cell).not.toContain('lucide-circle-check')
   const detail = await renderDetail(job)
   expect(detail).toContain('識別されたイベント')
   expect(detail).toContain('aria-pressed="true"')
