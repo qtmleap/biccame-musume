@@ -15,12 +15,12 @@ const sign = async (body: string) => {
   return `t=${timestamp},v1=${Array.from(hash, (value) => value.toString(16).padStart(2, '0')).join('')}`
 }
 const tweetId = ((BigInt(dayjs().valueOf() - 60_000) - 1288834974657n) << 22n).toString()
-const payload = (text: string, id = tweetId) =>
+const payload = (text: string, id = tweetId, screenName = 'bic_akiba') =>
   JSON.stringify({
     body: text,
     tag: `tweet-${id}`,
     registration_ids: ['must-not-be-stored'],
-    data: { body: text, type: 'tweet', tag: `tweet-${id}`, uri: `/bic_akiba/status/${id}` }
+    data: { body: text, type: 'tweet', tag: `tweet-${id}`, uri: `/${screenName}/status/${id}` }
   })
 
 test('webhook uses the single public path and limits the CSRF exemption to its POST requests', async () => {
@@ -218,6 +218,34 @@ test('keyword rejection persists only normalized post and does not need AI or a 
       environment
     )
     expect(retry.status).toBe(202)
+    // 販促ノベルティ・店舗カレンダー・汎用イベント告知はキューに投入せず ignored で止める
+    const promoId = (BigInt(tweetId) + 3n).toString()
+    const promoBody = payload('SEIKOウォッチキャンペーン！時計コーナーでご試着の方にノベルティ配布', promoId)
+    const promoResponse = await webhookRoutes.request(
+      '/',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Webhook-Signature': await sign(promoBody) },
+        body: promoBody
+      },
+      environment
+    )
+    expect(promoResponse.status).toBe(200)
+    expect(queued).not.toContain(promoId)
+    // detectionStores にある店舗アカウント（bic_itt 等）も filterWebhookPost と同じ基準で受理する
+    const ittId = (BigInt(tweetId) + 4n).toString()
+    const ittBody = payload('本日から限定名刺を配布開始いたします！', ittId, 'bic_itt')
+    const ittResponse = await webhookRoutes.request(
+      '/',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Webhook-Signature': await sign(ittBody) },
+        body: ittBody
+      },
+      environment
+    )
+    expect(ittResponse.status).toBe(202)
+    expect(queued).toContain(ittId)
   } finally {
     await mf.dispose()
   }
