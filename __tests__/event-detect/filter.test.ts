@@ -239,6 +239,33 @@ describe('除外語', () => {
     })
     expect(verdict.reason).toBeUndefined()
   })
+
+  test('「コラボ名刺はございません」などの打ち消し文は名刺ヒットにせず相談会を除外する', () => {
+    const verdict = classifyPost(
+      post({ text: '料金相談会の告知！MNP限定ポイント増額 ※例たんのパネル、コラボ名刺はございません。 #格安SIM' }),
+      options
+    )
+    expect(verdict.reason).toBe('no_keyword')
+    expect(verdict.hits).toEqual([])
+  })
+
+  test('除外語がある投稿は配布語・購入条件・イベント固有救済語が無い限りキャラ名だけで救済しない', () => {
+    const game = classifyPost(
+      post({ text: '#例たんエンタ通信 新作ゲーム予約開始！ゲームコーナーにて予約受付中' }),
+      options
+    )
+    expect(game.reason).toBe('excluded_keyword')
+    const survey = classifyPost(post({ text: 'アンケート終了です！スマホでビッカメ娘をチェック' }), options)
+    expect(survey.reason).toBe('excluded_keyword')
+  })
+
+  test('日常語（ゲット・貰える）単独やハッシュタグのみの #イベント は通過させない', () => {
+    expect(classifyPost(post({ text: '帰りにコンビニで肉まんをゲットするよ' }), options).reason).toBe('no_keyword')
+    expect(classifyPost(post({ text: '応援しながら元気を貰える推し活って最高' }), options).reason).toBe('no_keyword')
+    expect(classifyPost(post({ text: 'どうぞよろしむ～ #例たん #イベント #BICSIM' }), options).reason).toBe(
+      'no_keyword'
+    )
+  })
 })
 
 describe('normalizeText', () => {

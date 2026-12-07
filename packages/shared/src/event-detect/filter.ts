@@ -315,12 +315,45 @@ export type ClassifyOptions = {
   disabledExcludes?: ReadonlySet<string>
 }
 
+/** 「コラボ名刺はございません」等の打ち消し表現は景品・救済語として扱わない。 */
+const NEGATED_CARD_PATTERN = /(?:コラボ)?名刺(?:の配布)?(?:は|が)(?:ございません|ありません)/g
+
+/** ハッシュタグのみに現れる汎用語（#イベント 等）を本文語と区別する。 */
+const HASHTAG_PATTERN = /[#＃]\S+/g
+
+/** 日常会話でも頻出するため単独では通過根拠にしない配布語。 */
+const WEAK_GIVE_KEYWORDS: ReadonlySet<string> = new Set(['ゲット', '貰える', 'もらえる'])
+
+/** 除外語があっても単独で救済根拠になるビッカメ娘イベント固有語。 */
+const STRONG_RESCUE_TERMS: ReadonlySet<string> = new Set(['擬人化', 'ビッ旅', '爆誕', '名刺'])
+
+const stripNegatedCardMentions = (normalized: string): string => normalized.replace(NEGATED_CARD_PATTERN, '')
+
 /**
- * 開始・終了の汎用語（イベント・開始・終了等）だけでは配布イベントの手掛かりにならない。
- * 配布物・配布方法・購入条件・ビッカメ娘固有の救済語のいずれかが揃ったときだけ通過対象にする。
+ * 開始・終了の汎用語（イベント・開始・終了等）や日常語（ゲット・貰える等）だけでは配布イベントの手掛かりにならない。
+ * 配布物・明確な配布方法・購入条件、または本文（ハッシュタグ外）に語を伴う救済語があるときだけ通過対象にする。
  */
-const hasActionableHit = (hits: readonly KeywordHit[], rescueHits: readonly string[]): boolean =>
-  rescueHits.length > 0 || hits.some((hit) => hit.group === 'item' || hit.group === 'give' || hit.group === 'condition')
+const hasActionableHit = (
+  hits: readonly KeywordHit[],
+  rescueHits: readonly string[],
+  hasBodyKeyword: boolean
+): boolean =>
+  hits.some(
+    (hit) =>
+      hit.group === 'item' ||
+      hit.group === 'condition' ||
+      (hit.group === 'give' && !WEAK_GIVE_KEYWORDS.has(hit.keyword))
+  ) ||
+  (rescueHits.length > 0 && hasBodyKeyword)
+
+/**
+ * 除外語がある投稿を救済できるか。キャラ名や「ビッカメ娘」だけの言及で通常商材（予約・相談会・アンケート等）を
+ * 救済しないよう、配布物・配布方法・購入条件・イベント固有救済語のいずれかが揃ったときだけ救済する。
+ */
+const canRescueFromExclude = (hits: readonly KeywordHit[], rescueHits: readonly string[]): boolean =>
+  rescueHits.length > 0 &&
+  (hits.some((hit) => hit.group === 'item' || hit.group === 'give' || hit.group === 'condition') ||
+    rescueHits.some((term) => STRONG_RESCUE_TERMS.has(term)))
 
 /**
  * 1 件の投稿を判定する。
@@ -329,19 +362,21 @@ export const classifyPost = (
   post: Pick<DetectPost, 'kind' | 'screenName' | 'replyTo' | 'text'>,
   options: ClassifyOptions
 ): Verdict => {
-  const normalized = normalizeText(post.text)
+  const normalized = stripNegatedCardMentions(normalizeText(post.text))
   const hits = matchKeywords(normalized, options.disabled)
   const structural = structuralDropReason(post, options.storeAccounts)
   if (structural) return { reason: structural, hits, excludeHits: [], rescueHits: [], strong: false }
   const excludeHits = matchExcludes(normalized, options.disabledExcludes)
   const rescueHits = options.rescueTerms.filter((term) => normalized.includes(term))
+  const bodyWithoutTags = stripNegatedCardMentions(normalizeText(post.text.replace(HASHTAG_PATTERN, ' ')))
+  const hasBodyKeyword = matchKeywords(bodyWithoutTags, options.disabled).length > 0
   const strong = hits.length > 0 && isStrongSignal(hits, normalized)
   const reason =
     hits.length === 0
       ? 'no_keyword'
-      : excludeHits.length > 0 && rescueHits.length === 0
+      : excludeHits.length > 0 && !canRescueFromExclude(hits, rescueHits)
         ? 'excluded_keyword'
-        : !hasActionableHit(hits, rescueHits)
+        : !hasActionableHit(hits, rescueHits, hasBodyKeyword)
           ? 'no_keyword'
           : undefined
   return { reason, hits, excludeHits, rescueHits, strong }
