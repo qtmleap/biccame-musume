@@ -16,6 +16,7 @@ import { basicCellsOf, gridRootOf } from './fixtures/webhook-answer-grid'
 import {
   anchorsOf,
   answerThresholds,
+  jobCardsOf,
   listJob,
   outlineTags,
   renderDetail,
@@ -110,15 +111,14 @@ describe('Webhook管理画面の判定・通知表示', () => {
     expect(loading).not.toContain('border-warning/60')
   })
 
-  test('空状態は列数と同じ9列をまたぐ', async () => {
+  test('空状態はカード一覧の代わりに空状態メッセージを出す', async () => {
     const markup = await renderList([])
-    const headerCount = [...markup.matchAll(/<th\b/g)].length
-    expect(headerCount).toBe(9)
-    expect(markup).toContain(`colSpan="${headerCount}"`)
+    expect(markup).toContain('data-slot="webhook-job-empty"')
+    expect(markup).not.toContain('data-slot="webhook-job-list"')
     expect(markup).toContain('受信履歴はありません。')
   })
 
-  test('一覧の全行に詳細画面へのリンクを同じ位置に出す', async () => {
+  test('一覧の全カードに詳細画面へのリンクを同じ位置に出す', async () => {
     const second = { ...listJob, postId: '1000000000000000002', status: 'registered' } as const
     const ignored = {
       ...listJob,
@@ -129,61 +129,48 @@ describe('Webhook管理画面の判定・通知表示', () => {
     } as const
     const jobs: WebhookJob[] = [listJob, second, ignored]
     const markup = await renderList(jobs, 0.9)
-    const rows = [...markup.matchAll(/<tr\b[^>]*>.*?<\/tr>/g)]
-      .map((match) => match[0])
-      .filter((row) => row.includes('<td'))
-    expect(rows).toHaveLength(jobs.length)
-    for (const [index, row] of rows.entries()) {
-      const cells = [...row.matchAll(/<td\b[^>]*>.*?<\/td>/g)].map((match) => match[0])
-      expect(cells).toHaveLength(9)
-      // 状態にかかわらず、最後のセルに /admin/webhooks/<postId> へのリンクがある。
-      const detailCell = cells.at(-1)
-      expect(detailCell).toContain(`href="/admin/webhooks/${jobs[index]?.postId}"`)
-      expect(detailCell).toContain('詳細')
-      // 行を識別できるアクセシブルな名前を持つ。
-      expect(detailCell).toContain('aria-label="@synthetic_accountの判定詳細"')
+    const cards = jobCardsOf(markup)
+    expect(cards).toHaveLength(jobs.length)
+    for (const [index, card] of cards.entries()) {
+      // 状態にかかわらず、フッターに /admin/webhooks/<postId> へのリンクがある。
+      const detail = card.querySelector('[data-field="detail-link"]')?.outerHTML
+      expect(detail).toContain(`href="/admin/webhooks/${jobs[index]?.postId}"`)
+      expect(detail).toContain('詳細')
+      // カードを識別できるアクセシブルな名前を持つ。
+      expect(detail).toContain('aria-label="@synthetic_accountの判定詳細"')
     }
-    // 外部リンクのアカウント列は、詳細画面ではなく X の投稿を指したまま。
-    expect(rows[0]?.match(/<td\b[^>]*>.*?<\/td>/)?.[0]).toContain(`href="${listJob.sourceUrl}"`)
-    expect(rows[0]?.match(/<td\b[^>]*>.*?<\/td>/)?.[0]).not.toContain('/admin/webhooks/')
+    // 外部リンクのアカウント欄は、詳細画面ではなく X の投稿を指したまま。
+    const account = cards[0]?.querySelector('[data-field="account"]')?.outerHTML
+    expect(account).toContain(`href="${listJob.sourceUrl}"`)
+    expect(account).not.toContain('/admin/webhooks/')
   })
 
-  test('詳細列の見出しは sr-only の「詳細」で視覚的に隠し、各行には「詳細」リンクが残る', async () => {
+  test('各カードに「詳細」リンクを1つずつ出し、矢印アイコンを添える', async () => {
     const jobs = [listJob, { ...listJob, postId: '1000000000000000002' }]
     const markup = await renderList(jobs)
-    const headings = [...markup.matchAll(/<th\b([^>]*)>(.*?)<\/th>/g)]
-    expect(headings).toHaveLength(9)
-    // 見出しの文字は sr-only の span に入り、th 自身は表示用の文字を持たない（列の幅用の whitespace-nowrap は維持）。
-    expect(headings.at(-1)?.[2]).toBe('<span class="sr-only">詳細</span>')
-    expect(headings.at(-1)?.[1]).toContain('whitespace-nowrap')
-    // sr-only でない「詳細」は、各行のリンクだけ。
-    expect(markup.match(/<th\b[^>]*>[^<]*詳細/g)).toBeNull()
     const links = [...markup.matchAll(/<a\b[^>]*href="\/admin\/webhooks\/[^"]*"[^>]*>(.*?)<\/a>/g)]
     expect(links).toHaveLength(jobs.length)
     for (const link of links) expect(link[1]).toMatch(/^詳細<svg/)
   })
 
-  test('登録済みアカウントの詳細リンクはキャラクター名で行を識別する', async () => {
+  test('登録済みアカウントの詳細リンクはキャラクター名でカードを識別する', async () => {
     const markup = await renderList([{ ...listJob, post: { ...listJob.post, screenName: 'BIC_ABENO' } }])
     expect(markup).toContain('aria-label="あべのたんの判定詳細"')
   })
 
-  test('詳細リンクのセルはブロックのflexで上下中央に揃え、inline-flexを使わない', async () => {
+  test('詳細リンクはブロックのflexで上下中央に揃え、inline-flexを使わない', async () => {
     const markup = await renderList([listJob, { ...listJob, postId: '1000000000000000002' }])
-    const rows = [...markup.matchAll(/<tr\b[^>]*>.*?<\/tr>/g)]
-      .map((match) => match[0])
-      .filter((row) => row.includes('<td'))
-    expect(rows).toHaveLength(2)
-    for (const row of rows) {
-      const detailCell = [...row.matchAll(/<td\b[^>]*>.*?<\/td>/g)].map((match) => match[0]).at(-1)
-      expect(detailCell).toContain('align-middle')
-      const link = detailCell?.match(/<a\b[^>]*class="([^"]*)"/)?.[1]
+    const cards = jobCardsOf(markup)
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const detail = card.querySelector('[data-field="detail-link"]')?.outerHTML
+      const link = detail?.match(/<a\b[^>]*class="([^"]*)"/)?.[1]
       expect(link?.split(' ')).toEqual(expect.arrayContaining(['flex', 'items-center']))
       expect(link?.split(' ')).not.toContain('inline-flex')
       // Button の ghost / sm の見た目と ChevronRight のアイコンを持つ。
-      expect(detailCell).toContain('data-slot="button"')
-      expect(detailCell).toContain('data-variant="ghost"')
-      expect(detailCell).toContain('lucide-chevron-right')
+      expect(detail).toContain('data-slot="button"')
+      expect(detail).toContain('data-variant="ghost"')
+      expect(detail).toContain('lucide-chevron-right')
     }
   })
 

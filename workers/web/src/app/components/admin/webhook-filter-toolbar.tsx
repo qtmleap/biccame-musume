@@ -73,24 +73,24 @@ export const WebhookFilterToolbar = ({
       </Select>
     </div>
     <div className='flex items-center gap-2'>
-      <span className='text-sm text-muted-foreground'>検出結果</span>
+      <span className='text-sm text-muted-foreground' title='現在のキーワードルールによる判定'>
+        判定
+      </span>
       <Select
-        value={filter.discovery === null ? 'all' : filter.discovery}
+        value={filter.verdict === null ? 'all' : filter.verdict}
         onValueChange={(value) => {
-          const discovery = WebhookDiscoveryFilterSchema.safeParse(value)
-          changeFilter((previous) => setWebhookDiscovery(previous, discovery.success ? discovery.data : null))
+          const verdict = WebhookKeywordVerdictSchema.safeParse(value)
+          changeFilter((previous) => setWebhookVerdict(previous, verdict.success ? verdict.data : null))
         }}
       >
-        <SelectTrigger aria-label='検出結果' size='sm' className='w-44'>
-          <SelectValue>
-            {filter.discovery === null ? ALL_LABEL : webhookDiscoveryFilterLabel(filter.discovery)}
-          </SelectValue>
+        <SelectTrigger aria-label='判定' size='sm' className='w-32'>
+          <SelectValue>{filter.verdict === null ? ALL_LABEL : webhookKeywordVerdictLabel(filter.verdict)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value='all'>{ALL_LABEL}</SelectItem>
-          {WebhookDiscoveryFilterSchema.options.map((discovery) => (
-            <SelectItem key={discovery} value={discovery}>
-              {webhookDiscoveryFilterLabel(discovery)}
+          {WEBHOOK_KEYWORD_VERDICTS.map((verdict) => (
+            <SelectItem key={verdict} value={verdict}>
+              {webhookKeywordVerdictLabel(verdict)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -119,24 +119,24 @@ export const WebhookFilterToolbar = ({
       </Select>
     </div>
     <div className='flex items-center gap-2'>
-      <span className='text-sm text-muted-foreground' title='現在のキーワードルールによる判定'>
-        判定
-      </span>
+      <span className='text-sm text-muted-foreground'>検出結果</span>
       <Select
-        value={filter.verdict === null ? 'all' : filter.verdict}
+        value={filter.discovery === null ? 'all' : filter.discovery}
         onValueChange={(value) => {
-          const verdict = WebhookKeywordVerdictSchema.safeParse(value)
-          changeFilter((previous) => setWebhookVerdict(previous, verdict.success ? verdict.data : null))
+          const discovery = WebhookDiscoveryFilterSchema.safeParse(value)
+          changeFilter((previous) => setWebhookDiscovery(previous, discovery.success ? discovery.data : null))
         }}
       >
-        <SelectTrigger aria-label='判定' size='sm' className='w-32'>
-          <SelectValue>{filter.verdict === null ? ALL_LABEL : webhookKeywordVerdictLabel(filter.verdict)}</SelectValue>
+        <SelectTrigger aria-label='検出結果' size='sm' className='w-44'>
+          <SelectValue>
+            {filter.discovery === null ? ALL_LABEL : webhookDiscoveryFilterLabel(filter.discovery)}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value='all'>{ALL_LABEL}</SelectItem>
-          {WEBHOOK_KEYWORD_VERDICTS.map((verdict) => (
-            <SelectItem key={verdict} value={verdict}>
-              {webhookKeywordVerdictLabel(verdict)}
+          {WebhookDiscoveryFilterSchema.options.map((discovery) => (
+            <SelectItem key={discovery} value={discovery}>
+              {webhookDiscoveryFilterLabel(discovery)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -168,6 +168,7 @@ export const WebhookFilterToolbar = ({
     </div>
     <Button
       variant='outline'
+      size='sm'
       className='border-card-border'
       onClick={() => changeFilter(() => NO_WEBHOOK_FILTER)}
       disabled={!hasWebhookFilterConditions(filter)}

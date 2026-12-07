@@ -369,6 +369,12 @@ describe('Webhook keyword verdict', () => {
   const cases = [
     ['限定名刺の告知は一致', post(), 'match'],
     ['キーワードが無い投稿は不一致（no_keyword は除外ではない）', post('日常のあいさつです'), 'mismatch'],
+    ['汎用のイベント語だけで手掛かりが無い投稿も不一致', post('📢本日もイベント開催中です‼'), 'mismatch'],
+    [
+      '一般店舗カレンダーの配布告知は除外',
+      post('ビックカメラグループオリジナル2027年日本地図カレンダー配布中'),
+      'excluded'
+    ],
     ['店舗アカウントでない投稿は除外', post(undefined, { screenName: 'untrusted' }), 'excluded'],
     ['リツイートは除外', retweet, 'excluded']
   ] as const
@@ -377,15 +383,11 @@ describe('Webhook keyword verdict', () => {
     expect(webhookKeywordVerdict(value)).toBe(expected)
   })
 
-  test('filterWebhookPost の結果と同じ規則: reason が無くても no_keyword でもなければ除外、hits があれば一致', () => {
+  test('filterWebhookPost の結果と同じ規則: reason が無ければ一致、no_keyword は不一致、それ以外の除外理由は除外', () => {
     for (const [, value] of cases) {
       const verdict = filterWebhookPost(value)
       const expected =
-        verdict.reason !== undefined && verdict.reason !== 'no_keyword'
-          ? 'excluded'
-          : verdict.hits.length > 0
-            ? 'match'
-            : 'mismatch'
+        verdict.reason === undefined ? 'match' : verdict.reason === 'no_keyword' ? 'mismatch' : 'excluded'
       expect(webhookKeywordVerdict(value)).toBe(expected)
     }
   })
