@@ -1,3 +1,4 @@
+import { limitBody } from '@api/middleware/body-limit'
 import { CFAuth } from '@api/middleware/cloudflare-access'
 import { announceSavedEvent } from '@api/services/bot-announcement'
 import {
@@ -17,6 +18,8 @@ import {
   EventStatsRequestSchema
 } from '@biccame/shared/schemas/event.dto'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
+
+const MAX_STATS_BODY_BYTES = 16_384
 
 const routes = new OpenAPIHono<{ Bindings: Bindings }>()
 
@@ -219,8 +222,10 @@ routes.openapi(
   createRoute({
     method: 'post',
     path: '/stats',
+    middleware: [limitBody(MAX_STATS_BODY_BYTES)] as const,
     request: {
       body: {
+        required: true,
         content: {
           'application/json': {
             schema: EventStatsRequestSchema
@@ -242,6 +247,10 @@ routes.openapi(
           }
         },
         description: '複数イベント統計取得成功'
+      },
+      413: {
+        content: { 'application/json': { schema: z.object({ message: z.string().nonempty() }) } },
+        description: '本文が上限を超過'
       }
     },
     tags: ['events']
@@ -249,7 +258,7 @@ routes.openapi(
   async (c) => {
     const { eventIds } = c.req.valid('json')
     const stats = await getEventsStats(c.env, eventIds)
-    return c.json(stats)
+    return c.json(stats, 200)
   }
 )
 

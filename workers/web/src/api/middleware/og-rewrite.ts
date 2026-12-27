@@ -5,23 +5,26 @@ import type { Context } from 'hono'
 type AppContext = Context<{ Bindings: Bindings; Variables: Variables }>
 
 const escapeHtml = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// 以下の置換は必ず関数リプレーサーで行う。文字列で渡すと、URL やイベント名に含まれる $' や $& が
+// 特殊パターンとして展開され、HTML の残り全体が属性値へ繰り返し複製される（メモリ枯渇と属性破壊）。
 
 const replaceTitle = (html: string, title: string): string =>
-  html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+  html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
 
 const replaceMetaName = (html: string, name: string, content: string): string => {
   const re = new RegExp(`<meta name="${name}" content="[^"]*"\\s*/?>`)
-  return html.replace(re, `<meta name="${name}" content="${content}" />`)
+  return html.replace(re, () => `<meta name="${name}" content="${content}" />`)
 }
 
 const replaceMetaProperty = (html: string, property: string, content: string): string => {
   const re = new RegExp(`<meta property="${property}" content="[^"]*"\\s*/?>`)
-  return html.replace(re, `<meta property="${property}" content="${content}" />`)
+  return html.replace(re, () => `<meta property="${property}" content="${content}" />`)
 }
 
 const replaceCanonical = (html: string, href: string): string =>
-  html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${href}" />`)
+  html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => `<link rel="canonical" href="${href}" />`)
 
 /**
  * ASSETS が返した index.html を string レベルで書き換え、ルート毎の OGP / Twitter

@@ -178,3 +178,55 @@ test('未知の例外メッセージと偽装したエラーコードは公開�
     expect(code).not.toContain(post.text)
   }
 })
+
+test('local 以外では内部アドレス・https 以外の接続先へ送信しない', async () => {
+  const calls: string[] = []
+  for (const baseUrl of [
+    'http://synthetic-model.example.test',
+    'https://127.0.0.1',
+    'https://169.254.169.254',
+    'https://10.0.0.1',
+    'https://[::1]',
+    'not a url'
+  ]) {
+    for (const ENVIRONMENT of [undefined, 'prod']) {
+      await expect(
+        extractWebhookEvents({ ...env, ANTHROPIC_BASE_URL: baseUrl, ENVIRONMENT }, post, async (url) => {
+          calls.push(url)
+          return toolResponse(validInput)
+        })
+      ).rejects.toThrow('extraction_not_configured')
+    }
+  }
+  expect(calls).toHaveLength(0)
+})
+
+test('local ではループバックの http を使える', async () => {
+  const calls: string[] = []
+  const local = { ...env, ANTHROPIC_BASE_URL: 'http://127.0.0.1:8787', ENVIRONMENT: 'local' }
+  await extractWebhookEvents(local, post, async (url) => {
+    calls.push(url)
+    return toolResponse(validInput)
+  })
+  expect(calls).toEqual(['http://127.0.0.1:8787/v1/messages'])
+})
+
+test('リダイレクトは追わず、3xx とエラー応答の本文を破棄する', async () => {
+  for (const status of [302, 307, 400]) {
+    const cancelled: boolean[] = []
+    const redirects: unknown[] = []
+    const body = new ReadableStream({
+      cancel: () => {
+        cancelled.push(true)
+      }
+    })
+    await expect(
+      extractWebhookEvents(env, post, async (_url, init) => {
+        redirects.push(init.redirect)
+        return new Response(body, { status, headers: { location: 'https://evil.example.test/' } })
+      })
+    ).rejects.toThrow(`extraction_http_${status}`)
+    expect(redirects).toEqual(['manual'])
+    expect(cancelled).toEqual([true])
+  }
+})

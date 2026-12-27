@@ -1,3 +1,4 @@
+import { anthropicMessagesUrl, fetchAnthropic, isAllowedAnthropicBaseUrl } from '@api/lib/anthropic-fetch'
 import type { Bindings } from '@api/types/bindings'
 import {
   allNameTerms,
@@ -115,6 +116,8 @@ const generate = async (
     console.warn('Title generation is not configured')
     return { ok: false, reason: 'not_configured' }
   }
+  // 許可しない接続先は未設定と同じ扱いにし、トークンを送らない
+  if (!isAllowedAnthropicBaseUrl(baseUrl, env.ENVIRONMENT)) return failure('not_configured')
   const rows = await loadExampleRows(env).catch(() => undefined)
   if (rows === undefined) return failure('examples_unavailable')
   const events = rows.flatMap((row) =>
@@ -128,26 +131,24 @@ const generate = async (
     body: input.body,
     item: input.item
   })
-  const response = await options
-    .fetcher(`${baseUrl.replace(/\/+$/, '')}/v1/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'anthropic-version': '2023-06-01',
-        Authorization: `Bearer ${token}`,
-        'x-api-key': token
-      },
-      body: JSON.stringify({
-        model: TITLE_MODEL,
-        max_tokens: TITLE_MAX_TOKENS,
-        system,
-        messages: [{ role: 'user', content: user }],
-        tools: [ANSWER_TOOL],
-        tool_choice: { type: 'auto' }
-      }),
-      signal: AbortSignal.timeout(options.timeoutMs)
-    })
-    .catch((error: unknown) => (error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network_error'))
+  const response = await fetchAnthropic(options.fetcher, anthropicMessagesUrl(baseUrl), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      Authorization: `Bearer ${token}`,
+      'x-api-key': token
+    },
+    body: JSON.stringify({
+      model: TITLE_MODEL,
+      max_tokens: TITLE_MAX_TOKENS,
+      system,
+      messages: [{ role: 'user', content: user }],
+      tools: [ANSWER_TOOL],
+      tool_choice: { type: 'auto' }
+    }),
+    signal: AbortSignal.timeout(options.timeoutMs)
+  }).catch((error: unknown) => (error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network_error'))
   if (typeof response === 'string') return failure(response)
   // 429・5xx を含め、成功以外は失敗（再試行しない）
   if (!response.ok) return failure(`http_${response.status}`)

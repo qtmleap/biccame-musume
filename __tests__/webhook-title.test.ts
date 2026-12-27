@@ -253,3 +253,58 @@ test('generateEventTitle puts the extracted item into the user message so candid
     await h.dispose()
   }
 }, 60000)
+
+test('generateEventTitle sends nothing to private or non-HTTPS endpoints outside local', async () => {
+  const h = await harness()
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    for (const baseUrl of [
+      'http://anthropic.example.test',
+      'https://127.0.0.1',
+      'https://169.254.169.254',
+      'https://192.168.0.10',
+      'https://[::1]',
+      'not a url'
+    ]) {
+      const env = { ...h.env, ANTHROPIC_BASE_URL: baseUrl, ENVIRONMENT: 'prod' }
+      expect(await generateEventTitle(env, input, { fetcher: h.fetcher }), baseUrl).toEqual({
+        ok: false,
+        reason: 'not_configured'
+      })
+    }
+    expect(h.requests).toHaveLength(0)
+    const logged = warn.mock.calls.map((call) => String(call[0])).join('\n')
+    for (const secret of ['169.254', '192.168', 'example.test', 'test-token-not-a-secret'])
+      expect(logged, secret).not.toContain(secret)
+  } finally {
+    warn.mockRestore()
+    await h.dispose()
+  }
+}, 60000)
+
+test('generateEventTitle does not follow redirects and cancels error bodies', async () => {
+  const h = await harness()
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    for (const status of [302, 500]) {
+      const cancelled: boolean[] = []
+      h.behaviour.reply = () => {
+        const body = new ReadableStream({
+          cancel: () => {
+            cancelled.push(true)
+          }
+        })
+        return new Response(body, { status, headers: { location: 'https://evil.example.test/' } })
+      }
+      expect(await generateEventTitle(h.env, input, { fetcher: h.fetcher })).toEqual({
+        ok: false,
+        reason: `http_${status}`
+      })
+      expect(cancelled, String(status)).toEqual([true])
+    }
+    expect(h.requests.map((request) => request.init.redirect)).toEqual(['manual', 'manual'])
+  } finally {
+    warn.mockRestore()
+    await h.dispose()
+  }
+}, 60000)

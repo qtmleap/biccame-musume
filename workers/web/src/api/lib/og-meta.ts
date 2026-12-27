@@ -114,9 +114,11 @@ const formatDateRange = (startDate: Date, endDate?: Date): string => {
   return `${fmt(startDate)} 〜 ${fmt(endDate)}`
 }
 
-const resolveEvent = async (env: Bindings, id: string, path: string): Promise<OgMeta> => {
+/** 公開済みイベントの OG メタデータ。存在しない・未確認（下書き）・取得失敗なら null。 */
+const resolveEvent = async (env: Bindings, id: string, path: string): Promise<OgMeta | null> => {
   try {
     const event = await getEvent(env, id)
+    if (!event.isVerified) return null
     return {
       title: `${event.title} | ビッカメ娘イベント`,
       description: truncate(`${event.title} ${formatDateRange(event.startDate, event.endDate)}`, 140),
@@ -125,7 +127,7 @@ const resolveEvent = async (env: Bindings, id: string, path: string): Promise<Og
       type: 'article'
     }
   } catch {
-    return buildDefault(path)
+    return null
   }
 }
 
@@ -154,7 +156,10 @@ export const resolveOgMeta = async (env: Bindings, requestUrl: string): Promise<
   if (characterMatch) return resolveCharacter(env, characterMatch[1], origin, path)
 
   const eventMatch = path.match(/^\/events\/([^/]+)$/)
-  if (eventMatch) return resolveEvent(env, eventMatch[1], path)
+  if (eventMatch) {
+    const eventMeta = await resolveEvent(env, eventMatch[1], path)
+    return eventMeta === null ? buildDefault(path) : eventMeta
+  }
 
   return buildDefault(path)
 }

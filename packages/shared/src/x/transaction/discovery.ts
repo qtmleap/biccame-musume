@@ -7,6 +7,7 @@ export const DEFAULT_USER_AGENT =
 const HEADERS = { 'user-agent': DEFAULT_USER_AGENT, 'accept-language': 'en-US,en;q=0.9' }
 const MAX_REQUESTS = 16
 const MAX_DEPTH = 3
+const FETCH_TIMEOUT_MS = 10_000
 // チャンク名がハッシュのみになり URL に sign が現れなくなったため、署名モジュールは本文の内容でも判定する。
 // 行インデックスと鍵バイト添字の最低2つが揃わないと ClientTransaction が誤った鍵で黙って動いてしまう。
 const MIN_INDICES_MATCHES = 2
@@ -51,9 +52,20 @@ function bootstrapUrls(html: string): string[] {
   }
   return [...urls]
 }
+// 読まない本文は破棄し、Workers の同時接続枠を解放する
+const discard = async (response: Response) => {
+  await response.body?.cancel().catch(() => undefined)
+}
 async function read(url: string): Promise<string> {
-  const response = await fetch(url, { headers: HEADERS, redirect: 'manual' })
-  if (!response.ok) throw new Error(`Failed to fetch transaction input: ${response.status}`)
+  const response = await fetch(url, {
+    headers: HEADERS,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+  })
+  if (!response.ok) {
+    await discard(response)
+    throw new Error(`Failed to fetch transaction input: ${response.status}`)
+  }
   return response.text()
 }
 function homeUrl(value: string, base: string, migration = false): string {
@@ -80,16 +92,21 @@ async function readHome(initialUrl: string): Promise<string> {
       headers: body !== undefined ? { ...HEADERS, 'content-type': 'application/x-www-form-urlencoded' } : HEADERS,
       redirect: 'manual',
       method: body !== undefined ? 'POST' : 'GET',
-      body
+      body,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
     })
     if ([301, 302, 303, 307, 308].includes(response.status)) {
+      await discard(response)
       const location = response.headers.get('location')
       if (!location) throw new Error('Transaction redirect missing location')
       url = homeUrl(location, url)
       if (![307, 308].includes(response.status)) body = undefined
       continue
     }
-    if (!response.ok) throw new Error(`Failed to fetch transaction homepage: ${response.status}`)
+    if (!response.ok) {
+      await discard(response)
+      throw new Error(`Failed to fetch transaction homepage: ${response.status}`)
+    }
     const html = await response.text()
     const migration = html.match(
       /https?:\/\/(?:www\.)?(?:twitter|x)\.com(?:\/x)?\/migrate(?:[/?])?tok=[A-Za-z0-9%\-_]+/

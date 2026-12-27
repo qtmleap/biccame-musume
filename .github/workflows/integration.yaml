@@ -1,6 +1,10 @@
 name: Continuous Integration
 on:
   push:
+  pull_request:
+    branches:
+      - develop
+      - master
 permissions:
   contents: read
   packages: read
@@ -54,6 +58,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          # PR の base..head を辿るため、履歴をすべて取得する
+          fetch-depth: 0
       - name: Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -72,7 +79,7 @@ jobs:
         run: bun commitlint --last --verbose
       - name: Validate PR commits with commitlint
         if: github.event_name == 'pull_request'
-        run: bun commitlint --from ${{ github.event.pull_request.head.sha }}~${{ github.event.pull_request.commits }} --to ${{ github.event.pull_request.head.sha }} --verbose
+        run: bun commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
   check:
     name: Code Check
     runs-on: ubuntu-latest
