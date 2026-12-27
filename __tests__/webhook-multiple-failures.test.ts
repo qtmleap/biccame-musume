@@ -245,3 +245,85 @@ test('キューログは未設定の安全なコードだけを出し、失敗�
     await cleanup()
   }
 }, 60000)
+
+test('HTTP 400の残高不足を分類してジョブとキューログへ残し、応答本文・秘密・投稿は残さない', async () => {
+  const { cleanup, env } = await fixture('giveaway-extraction-http-detail')
+  const configured = Object.assign(env, {
+    ANTHROPIC_BASE_URL: 'https://synthetic-private-model.example.test',
+    ANTHROPIC_AUTH_TOKEN: 'synthetic-private-token'
+  })
+  const code = 'extraction_http_400:credit_balance_too_low'
+  const post = makePost('2109221721773576462', '限定名刺を配布します。')
+  const log = spyOn(console, 'error').mockImplementation(() => {})
+  // キューの経路は通信を差し替えられないので、fetch 自体を差し替える。抽出の接続先以外への通信は失敗させる
+  const requested: string[] = []
+  const transport = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(
+      async (input: unknown) => {
+        requested.push(String(input))
+        if (String(input) !== `${configured.ANTHROPIC_BASE_URL}/v1/messages`) throw new Error('Unexpected fetch')
+        return Response.json(
+          {
+            type: 'error',
+            error: {
+              type: 'invalid_request_error',
+              message: `Your credit balance is too low. ${configured.ANTHROPIC_AUTH_TOKEN} ${configured.ANTHROPIC_BASE_URL} ${post.text}`
+            },
+            request_id: 'req_synthetic_private'
+          },
+          { status: 400 }
+        )
+      },
+      { preconnect: () => {} }
+    )
+  )
+  const retries: number[] = []
+  const acknowledgements: string[] = []
+  try {
+    await migrate(env.DB)
+    await insertWebhookJob(env, post)
+    await handleWebhookQueue(
+      {
+        queue: 'biccame-event-detection-local',
+        metadata: { metrics: { backlogCount: 1, backlogBytes: 0 } },
+        messages: [
+          {
+            id: 'synthetic-http-detail-message',
+            timestamp: dayjs().toDate(),
+            attempts: 1,
+            body: { postId: post.id },
+            ack: () => {
+              acknowledgements.push('ack')
+            },
+            retry: (options) => {
+              if (options?.delaySeconds !== undefined) retries.push(options.delaySeconds)
+            }
+          }
+        ],
+        ackAll: () => {},
+        retryAll: () => {}
+      },
+      configured
+    )
+    const saved = await getWebhookJob(env, post.id)
+    expect(requested).toHaveLength(1)
+    expect(saved.lastError).toBe(code)
+    expect(saved.status).toBe('failed')
+    expect(saved.candidates).toEqual([])
+    expect(log.mock.calls).toEqual([[`[webhook-queue] processing failed: ${code}`]])
+    expect(retries).toEqual([60])
+    expect(acknowledgements).toEqual([])
+    for (const output of [String(saved.lastError), JSON.stringify(log.mock.calls)])
+      for (const secret of [
+        configured.ANTHROPIC_AUTH_TOKEN,
+        configured.ANTHROPIC_BASE_URL,
+        post.text,
+        'req_synthetic_private'
+      ])
+        expect(output).not.toContain(secret)
+  } finally {
+    transport.mockRestore()
+    log.mockRestore()
+    await cleanup()
+  }
+}, 60000)

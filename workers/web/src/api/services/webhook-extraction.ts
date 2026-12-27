@@ -1,7 +1,14 @@
 import { webhookStageOf } from '@api/services/webhook-failure-stage'
 import type { TitleFetcher } from '@api/services/webhook-title'
 import type { Bindings } from '@api/types/bindings'
-import { webhookExceptionName, webhookFailureCode } from '@biccame/shared/domain/webhook-failure'
+import {
+  classifyExtractionHttpError,
+  type ExtractionHttpErrorCode,
+  type ExtractionHttpErrorDetail,
+  extractionHttpErrorCode,
+  webhookExceptionName,
+  webhookFailureCode
+} from '@biccame/shared/domain/webhook-failure'
 import {
   type EventExtraction,
   EventExtractionValidationError,
@@ -12,6 +19,7 @@ import {
   validateEventExtraction
 } from '@biccame/shared/event-detect/extraction'
 import type { DetectPost } from '@biccame/shared/event-detect/post'
+import { DEFAULT_EXTRACTION_MODEL, type ExtractionModel } from '@biccame/shared/schemas/webhook.dto'
 import { z } from 'zod'
 
 const MessageSchema = z.object({ content: z.array(z.unknown()) })
@@ -23,7 +31,7 @@ type ExtractionFailureCode =
   | 'extraction_network_error'
   | 'extraction_invalid_response'
   | 'extraction_missing_tool_result'
-  | `extraction_http_${number}`
+  | ExtractionHttpErrorCode
 
 /** 接続先・本文・トークンや生の例外を保存しない、抽出通信の失敗理由。 */
 export class WebhookExtractionError extends Error {
@@ -51,17 +59,75 @@ const transportFailure = (error: unknown, signal: AbortSignal) =>
       : 'extraction_network_error'
   )
 
+/** エラー応答の本文を読む上限。分類に要るのは先頭の小さな JSON だけなので、超えたら分類をあきらめる。 */
+const MAX_ERROR_BODY_BYTES = 4096
+const MAX_ERROR_BODY_CHUNKS = 64
+
+/** 本文を最後まで読む。上限を超えたら undefined。 */
+const readChunks = async (
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  chunks: readonly Uint8Array[] = [],
+  bytes = 0
+): Promise<readonly Uint8Array[] | undefined> => {
+  const result = await reader.read()
+  if (result.done) return chunks
+  const total = bytes + result.value.byteLength
+  if (total > MAX_ERROR_BODY_BYTES || chunks.length >= MAX_ERROR_BODY_CHUNKS) return undefined
+  return await readChunks(reader, [...chunks, result.value], total)
+}
+
+/** 文字の途中で分割されたチャンクも正しくつなぐ。 */
+const decodeChunks = (chunks: readonly Uint8Array[]): string => {
+  const decoder = new TextDecoder()
+  return chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('') + decoder.decode()
+}
+
+/** 残りの本文を捨てる。壊れたストリームでは失敗し、応答しないこともあるため、完了は待たず失敗も無視する。 */
+const discardBody = (reader: ReadableStreamDefaultReader<Uint8Array>) => {
+  reader.cancel().catch(() => undefined)
+}
+
+const readErrorBody = async (body: ReadableStream<Uint8Array>): Promise<string | undefined> => {
+  const reader = body.getReader()
+  try {
+    const chunks = await readChunks(reader)
+    if (chunks !== undefined) return decodeChunks(chunks)
+    discardBody(reader)
+    return undefined
+  } catch {
+    discardBody(reader)
+    return undefined
+  }
+}
+
+/**
+ * HTTP エラーの応答を固定語に分類する。本文・生の例外は保存もログもしない。
+ * 読み取りの失敗・上限超過・JSON 以外は undefined にし、元の HTTP ステータスを別の失敗理由で隠さない。
+ */
+const classifyExtractionHttpResponse = async (response: Response): Promise<ExtractionHttpErrorDetail | undefined> => {
+  if (response.body === null) return undefined
+  try {
+    const text = await readErrorBody(response.body)
+    if (text === undefined) return undefined
+    const payload: unknown = JSON.parse(text)
+    return classifyExtractionHttpError(payload)
+  } catch {
+    return undefined
+  }
+}
+
 /** 抽出失敗を単一イベントとして扱わない。ツール未呼び出しだけ1回追加し、成功した抽出はDBへ固定する。 */
 export const extractWebhookEvents = async (
   env: Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN'>,
   post: DetectPost,
-  fetcher: TitleFetcher = (url, init) => fetch(url, init)
+  fetcher: TitleFetcher = (url, init) => fetch(url, init),
+  model: ExtractionModel = DEFAULT_EXTRACTION_MODEL
 ): Promise<EventExtraction> => {
   const baseUrl = env.ANTHROPIC_BASE_URL
   const token = env.ANTHROPIC_AUTH_TOKEN
   if (!baseUrl || !token) throw new WebhookExtractionError('extraction_not_configured')
   const body = JSON.stringify({
-    model: 'claude-haiku-5-5',
+    model,
     max_tokens: 4096,
     system: extractionSystem,
     messages: [
@@ -99,7 +165,10 @@ export const extractWebhookEvents = async (
         throw transportFailure(error, signal)
       }
     })()
-    if (!response.ok) throw new WebhookExtractionError(`extraction_http_${response.status}`)
+    if (!response.ok) {
+      const detail = await classifyExtractionHttpResponse(response)
+      throw new WebhookExtractionError(extractionHttpErrorCode(response.status, detail))
+    }
     const raw = await (async () => {
       try {
         return await response.json()

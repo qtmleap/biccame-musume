@@ -7,6 +7,7 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 import { BotActionConfirmation } from '@/components/admin/bot-action-confirmation'
+import { ExtractionModelRow } from '@/components/admin/bot-extraction-model-row'
 import { BotSettingRow, BotSettingsLayout } from '@/components/admin/bot-settings-layout'
 import { EventThresholdRows, FieldThresholdRows } from '@/components/admin/bot-threshold-rows'
 import {
@@ -111,6 +112,8 @@ export const BotManagement = () => {
   const editButton = useRef<HTMLButtonElement>(null)
   const modelTrigger = useRef<HTMLButtonElement>(null)
   const [selectedModel, setSelectedModel] = useState<ClefModel | null>(null)
+  // customMode は、プルダウンで「カスタム（手入力）」を選んでいるか。
+  const [extractionDraft, setExtractionDraft] = useState<{ value: string; customMode: boolean } | null>(null)
   // 編集中のしきい値（%の入力文字列）。判定全体の3つと項目別の12項目。編集していない項目は保存済みの値を出す。
   const [drafts, setDrafts] = useState<FieldThresholdDrafts>({})
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -127,6 +130,8 @@ export const BotManagement = () => {
   const form = botConfigurationForm({
     savedModel: status.data?.webhook.model,
     selectedModel,
+    savedExtractionModel: status.data?.webhook.extractionModel,
+    extractionModelDraft: extractionDraft === null ? null : extractionDraft.value,
     savedEventThresholds,
     savedThresholds,
     drafts,
@@ -157,10 +162,11 @@ export const BotManagement = () => {
     modelTrigger.current?.focus()
   }
 
-  /** 編集中の入力（モデルと全てのしきい値）を捨てて、保存済みの値の表示に戻す。 */
+  /** 編集中の入力（判定モデル・抽出モデルと全てのしきい値）を捨てて、保存済みの値の表示に戻す。 */
   const closeEditor = () => {
     flushSync(() => {
       setSelectedModel(null)
+      setExtractionDraft(null)
       setDrafts({})
       setEditing(false)
     })
@@ -342,6 +348,14 @@ export const BotManagement = () => {
                   status.data.webhook.model
                 )}
               </BotSettingRow>
+              <ExtractionModelRow
+                value={extractionDraft === null ? status.data.webhook.extractionModel : extractionDraft.value}
+                customMode={extractionDraft?.customMode === true}
+                error={form.extractionModelError}
+                editing={editing}
+                disabled={configuration.isPending}
+                onChange={(value, customMode) => setExtractionDraft({ value, customMode })}
+              />
               {savedEventThresholds && <EventThresholdRows saved={savedEventThresholds} {...thresholdRows} />}
             </dl>
             <h3 className='mt-6 mb-1 text-base font-semibold md:text-lg'>項目別の選択閾値</h3>
