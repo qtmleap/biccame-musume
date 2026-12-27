@@ -47,7 +47,7 @@ const EVENT_ID_CHUNK_SIZE = 50
  * @param ids - 取得するイベントID (この順に返す)
  * @throws HTTPException 400 - バリデーションエラーの場合
  */
-const getEventsByIds = async (env: Bindings, ids: string[]): Promise<Event[]> => {
+export const getEventsByIds = async (env: Bindings, ids: string[]): Promise<Event[]> => {
   const prisma = getPrisma(env)
   const uniqueIds = [...new Set(ids)]
   const rows: EventListPayload[] = []
@@ -75,15 +75,20 @@ const getEventsByIds = async (env: Bindings, ids: string[]): Promise<Event[]> =>
 }
 
 /**
- * イベント一覧を where 条件つきで取得 (開始日降順)
+ * イベント一覧を where 条件つきで取得 (開始日順、既定は降順)
  * 絞り込みと並び順は ID だけの軽いクエリで決め、関連つきの本体は ID を分けて取得する。
  * @param env - Cloudflare Workers環境変数
  * @param where - 絞り込み条件 (省略時は全件)
+ * @param order - 開始日の並び順
  * @throws HTTPException 400 - バリデーションエラーの場合
  */
-const listEvents = async (env: Bindings, where?: Prisma.EventWhereInput): Promise<Event[]> => {
+const listEvents = async (
+  env: Bindings,
+  where?: Prisma.EventWhereInput,
+  order: Prisma.SortOrder = 'desc'
+): Promise<Event[]> => {
   const prisma = getPrisma(env)
-  const rows = await prisma.event.findMany({ where, select: { id: true }, orderBy: { startDate: 'desc' } })
+  const rows = await prisma.event.findMany({ where, select: { id: true }, orderBy: { startDate: order } })
   return getEventsByIds(
     env,
     rows.map((row) => row.id)
@@ -151,46 +156,33 @@ export const searchEvents = async (env: Bindings, q: string): Promise<Event[]> =
  * 「JST で本日開始」のイベントを取得（毎朝の cron 告知ツイート用）
  */
 export const getEventsStartingToday = async (env: Bindings, now: Date = dayjs().toDate()): Promise<Event[]> => {
-  const prisma = getPrisma(env)
   const startOfDayJst = dayjs(now).tz('Asia/Tokyo').startOf('day')
   const startOfNextDayJst = startOfDayJst.add(1, 'day')
-  const events = (
-    await prisma.event.findMany({
-      where: {
-        isVerified: true,
-        startDate: { gte: startOfDayJst.toDate(), lt: startOfNextDayJst.toDate() },
-        endedAt: null,
-        OR: [{ endDate: null }, { endDate: { gte: startOfDayJst.toDate() } }]
-      },
-      select: EVENT_LIST_SELECT,
-      orderBy: { startDate: 'asc' }
-    })
-  ).map((v) => transform(v))
-  const result = EventSchema.array().safeParse(events)
-  if (!result.success) throw new HTTPException(400, { message: result.error.message })
-  return result.data
+  return listEvents(
+    env,
+    {
+      isVerified: true,
+      startDate: { gte: startOfDayJst.toDate(), lt: startOfNextDayJst.toDate() },
+      endedAt: null,
+      OR: [{ endDate: null }, { endDate: { gte: startOfDayJst.toDate() } }]
+    },
+    'asc'
+  )
 }
 
 /**
  * 終了日（endedAt 優先、無ければ endDate）が [from, until) に入る公開イベントを取得。
  * 終了日不明のイベントは含めない。
  */
-const getEventsEndingBetween = async (env: Bindings, from: Date, until: Date): Promise<Event[]> => {
-  const prisma = getPrisma(env)
-  const events = (
-    await prisma.event.findMany({
-      where: {
-        isVerified: true,
-        OR: [{ endedAt: { gte: from, lt: until } }, { endedAt: null, endDate: { gte: from, lt: until } }]
-      },
-      select: EVENT_LIST_SELECT,
-      orderBy: { startDate: 'asc' }
-    })
-  ).map((v) => transform(v))
-  const result = EventSchema.array().safeParse(events)
-  if (!result.success) throw new HTTPException(400, { message: result.error.message })
-  return result.data
-}
+const getEventsEndingBetween = async (env: Bindings, from: Date, until: Date): Promise<Event[]> =>
+  listEvents(
+    env,
+    {
+      isVerified: true,
+      OR: [{ endedAt: { gte: from, lt: until } }, { endedAt: null, endDate: { gte: from, lt: until } }]
+    },
+    'asc'
+  )
 
 /**
  * 「JST で本日終了」のイベントを取得（毎朝の投稿用）

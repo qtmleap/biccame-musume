@@ -1,3 +1,4 @@
+import { anthropicMessagesUrl, fetchAnthropic, isAllowedAnthropicBaseUrl } from '@api/lib/anthropic-fetch'
 import { webhookStageOf } from '@api/services/webhook-failure-stage'
 import type { TitleFetcher } from '@api/services/webhook-title'
 import type { Bindings } from '@api/types/bindings'
@@ -118,14 +119,16 @@ const classifyExtractionHttpResponse = async (response: Response): Promise<Extra
 
 /** 抽出失敗を単一イベントとして扱わない。ツール未呼び出しだけ1回追加し、成功した抽出はDBへ固定する。 */
 export const extractWebhookEvents = async (
-  env: Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN'>,
+  env: Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN' | 'ENVIRONMENT'>,
   post: DetectPost,
   fetcher: TitleFetcher = (url, init) => fetch(url, init),
   model: ExtractionModel = DEFAULT_EXTRACTION_MODEL
 ): Promise<EventExtraction> => {
   const baseUrl = env.ANTHROPIC_BASE_URL
   const token = env.ANTHROPIC_AUTH_TOKEN
-  if (!baseUrl || !token) throw new WebhookExtractionError('extraction_not_configured')
+  // 許可しない接続先は未設定と同じ扱いにし、トークンを送らない
+  if (!baseUrl || !token || !isAllowedAnthropicBaseUrl(baseUrl, env.ENVIRONMENT))
+    throw new WebhookExtractionError('extraction_not_configured')
   const body = JSON.stringify({
     model,
     max_tokens: 4096,
@@ -150,17 +153,22 @@ export const extractWebhookEvents = async (
     const signal = AbortSignal.timeout(30_000)
     const response = await (async () => {
       try {
-        return await fetcher(`${baseUrl.replace(/\/+$/, '')}/v1/messages`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'anthropic-version': '2023-06-01',
-            Authorization: `Bearer ${token}`,
-            'x-api-key': token
+        return await fetchAnthropic(
+          fetcher,
+          anthropicMessagesUrl(baseUrl),
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'anthropic-version': '2023-06-01',
+              Authorization: `Bearer ${token}`,
+              'x-api-key': token
+            },
+            body,
+            signal
           },
-          body,
-          signal
-        })
+          { keepErrorBody: true }
+        )
       } catch (error) {
         throw transportFailure(error, signal)
       }

@@ -39,6 +39,18 @@ const parseJwtPayload = (raw: unknown): CustomJwtClaims | null => {
   return result.data
 }
 
+/**
+ * 署名・期限・形式のどれで失敗しても 401 にそろえる。
+ * hono/jwt のエラーメッセージにはトークン本体が含まれるため、cause にもログにも残さない。
+ */
+const verifySignature = async (token: string, secret: string): Promise<unknown> => {
+  try {
+    return await verify(token, secret, AlgorithmTypes.HS256)
+  } catch {
+    throw new HTTPException(401, { message: 'Unauthorized' })
+  }
+}
+
 export const signToken = async (
   c: Context<{ Bindings: Bindings; Variables: Variables }>,
   idToken: FirebaseIdToken
@@ -84,8 +96,7 @@ export const verifyToken: MiddlewareHandler<{ Bindings: Bindings; Variables: Var
   if (!c.env.JWT_SECRET_KEY) {
     throw new HTTPException(500, { message: 'JWT_SECRET_KEY is not configured' })
   }
-  const raw = await verify(token, c.env.JWT_SECRET_KEY, AlgorithmTypes.HS256)
-  const payload = parseJwtPayload(raw)
+  const payload = parseJwtPayload(await verifySignature(token, c.env.JWT_SECRET_KEY))
   if (payload === null) {
     throw new HTTPException(401, { message: 'Invalid token payload' })
   }
@@ -112,7 +123,9 @@ export const verifyTokenOptional: MiddlewareHandler<{ Bindings: Bindings; Variab
       console.warn('verifyTokenOptional: payload shape mismatch, continuing as anonymous')
     }
   } catch (error) {
-    console.warn('verifyTokenOptional: invalid session token, continuing as anonymous:', error)
+    // エラーメッセージにはトークン本体が含まれるため、種類だけを残す。
+    const reason = error instanceof Error ? error.name : 'UnknownError'
+    console.warn('verifyTokenOptional: invalid session token, continuing as anonymous:', reason)
   }
   await next()
 }

@@ -1,3 +1,4 @@
+import { anthropicMessagesUrl, fetchAnthropic } from '@api/lib/anthropic-fetch'
 import type { Bindings } from '@api/types/bindings'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { bodyLimit } from 'hono/body-limit'
@@ -101,7 +102,7 @@ export const createExtractEvaluateRoutes = (
       const token = env.ANTHROPIC_AUTH_TOKEN
       if (!baseUrl || !token) return c.json({ error: 'extraction_not_configured' }, 502)
       const signal = AbortSignal.timeout(timeoutMs)
-      const response = await fetcher(`${baseUrl.replace(/\/+$/, '')}/v1/messages`, {
+      const response = await fetchAnthropic(fetcher, anthropicMessagesUrl(baseUrl), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

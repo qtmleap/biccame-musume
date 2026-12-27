@@ -45,6 +45,19 @@ test('stats_rejects_long_or_empty_ids_before_db', async () => {
   for (const id of ['', 'a'.repeat(101)]) expect((await post([id])).status).toBe(400)
   expect(groupBy).not.toHaveBeenCalled()
 })
+test('stats_rejects_raw_duplicates_over_limit_before_dedupe', async () => {
+  expect((await post(Array.from({ length: 200 }, () => 'event-1'))).status).toBe(200)
+  groupBy.mockClear()
+  expect((await post(Array.from({ length: 201 }, () => 'event-1'))).status).toBe(400)
+  expect(groupBy).not.toHaveBeenCalled()
+})
+test('stats_rejects_oversized_or_missing_body_before_db', async () => {
+  expect((await post(Array.from({ length: 200 }, () => 'あ'.repeat(100)))).status).toBe(413)
+  const app = new OpenAPIHono<{ Bindings: Bindings }>()
+  app.route('/api/events', routes)
+  expect((await app.request('/api/events/stats', { method: 'POST' }, env)).status).toBe(400)
+  expect(groupBy).not.toHaveBeenCalled()
+})
 test('internal_stats_batches_large_groups_without_losing_counts', async () => {
   const ids = Array.from({ length: 123 }, (_, i) => `event-${i}`)
   const result = await getEventsStats(env, [...ids, ids[0]])

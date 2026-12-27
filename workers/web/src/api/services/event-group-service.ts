@@ -1,11 +1,15 @@
 import type { Prisma } from '@api/db/generated/prisma/client'
 import { getPrisma } from '@api/db/prisma'
-import { EVENT_LIST_SELECT, transform as transformEvent } from '@api/services/event-service'
+import { isPrismaNotFoundError } from '@api/services/event-service-mutations'
+import { getEventsByIds } from '@api/services/event-service-queries'
 import { getEventsStats } from '@api/services/me-service'
 import type { Bindings } from '@api/types/bindings'
 import type { EventGroup, EventGroupDetail, EventGroupRequest } from '@biccame/shared/schemas/event-group.dto'
 import dayjs from 'dayjs'
 import { HTTPException } from 'hono/http-exception'
+
+/** D1 のバインド数上限 (100) に収まるよう、一括更新する ID の単位を絞る。 */
+const EVENT_ID_CHUNK_SIZE = 50
 
 /**
  * イベントグループ一覧用の select 句。
@@ -65,18 +69,29 @@ export const getEventGroupById = async (
   if (group === null) {
     throw new HTTPException(404, { message: 'Not Found' })
   }
-  const events = await prisma.event.findMany({
+  // 並びは ID だけの軽いクエリで決め、関連つきの本体は ID を分けて取得する。
+  const rows = await prisma.event.findMany({
     where: { groupId: group.id, ...(includeUnverified ? {} : { isVerified: true }) },
-    select: EVENT_LIST_SELECT,
+    select: { id: true },
     orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }]
   })
-  const eventIds = events.map((e) => e.id)
-  const stats = await getEventsStats(env, eventIds)
+  const events = await getEventsByIds(
+    env,
+    rows.map((row) => row.id)
+  )
+  const stats = await getEventsStats(
+    env,
+    events.map((e) => e.uuid)
+  )
   // 開催日昇順 → タイトル昇順 → 先頭店舗キー昇順（いずれも ja ロケール）で安定ソート。
   // 同一グループ内のタイトルがほぼ同じ前提のため、表示上は店舗順が支配的になるが、
   // タイトルが分岐する場合に同名イベントをまとめるためのキーとして組み入れる。
   const transformed = events
-    .map((e) => transformEvent(e, stats[e.id]?.interestedCount ?? 0, stats[e.id]?.completedCount ?? 0))
+    .map((e) => ({
+      ...e,
+      interestedCount: stats[e.uuid].interestedCount,
+      completedCount: stats[e.uuid].completedCount
+    }))
     .sort((a, b) => {
       const dateDiff = a.startDate.getTime() - b.startDate.getTime()
       if (dateDiff !== 0) return dateDiff
@@ -128,17 +143,22 @@ export const createEventGroup = async (env: Bindings, data: EventGroupRequest): 
  */
 export const updateEventGroup = async (env: Bindings, data: EventGroupRequest): Promise<EventGroup> => {
   const prisma = getPrisma(env)
-  const group = await prisma.eventGroup.update({
-    where: { id: data.uuid },
-    data: {
-      title: data.title,
-      description: data.description ?? null,
-      sortOrder: data.sortOrder,
-      ...toGroupDates(data)
-    },
-    select: EVENT_GROUP_LIST_SELECT
-  })
-  return transform(group)
+  try {
+    const group = await prisma.eventGroup.update({
+      where: { id: data.uuid },
+      data: {
+        title: data.title,
+        description: data.description ?? null,
+        sortOrder: data.sortOrder,
+        ...toGroupDates(data)
+      },
+      select: EVENT_GROUP_LIST_SELECT
+    })
+    return transform(group)
+  } catch (error) {
+    if (isPrismaNotFoundError(error)) throw new HTTPException(404, { message: 'Event group not found' })
+    throw error
+  }
 }
 
 /**
@@ -161,11 +181,23 @@ export const setEventsGroup = async (
       throw new HTTPException(404, { message: 'Event group not found' })
     }
   }
-  const result = await prisma.event.updateMany({
-    where: { id: { in: eventIds } },
-    data: { groupId }
+  // @prisma/adapter-d1 は $transaction を原子的に実行しないため、全チャンクを D1 の env.DB.batch で原子的に更新する。
+  const uniqueIds = [...new Set(eventIds)]
+  const updatedAt = dayjs().toISOString()
+  const statements = Array.from(
+    { length: Math.ceil(uniqueIds.length / EVENT_ID_CHUNK_SIZE) },
+    (_, index) => index * EVENT_ID_CHUNK_SIZE
+  ).map((offset) => {
+    const chunk = uniqueIds.slice(offset, offset + EVENT_ID_CHUNK_SIZE)
+    const placeholders = chunk.map(() => '?').join(',')
+    return env.DB.prepare(`UPDATE events SET group_id = ?, updated_at = ? WHERE id IN (${placeholders})`).bind(
+      groupId,
+      updatedAt,
+      ...chunk
+    )
   })
-  return { updated: result.count }
+  const results = await env.DB.batch(statements)
+  return { updated: results.reduce((total, result) => total + result.meta.changes, 0) }
 }
 
 /**
@@ -174,6 +206,11 @@ export const setEventsGroup = async (
  */
 export const deleteEventGroup = async (env: Bindings, id: string): Promise<null> => {
   const prisma = getPrisma(env)
-  await prisma.eventGroup.delete({ where: { id } })
+  try {
+    await prisma.eventGroup.delete({ where: { id } })
+  } catch (error) {
+    if (isPrismaNotFoundError(error)) throw new HTTPException(404, { message: 'Event group not found' })
+    throw error
+  }
   return null
 }

@@ -317,3 +317,77 @@ test('does not accept a module with a single indices match as the signer', async
   await expect(fetchOnDemandFileText(root)).rejects.toThrow('signer')
   expect(fetch.mock.calls).toHaveLength(2)
 })
+
+// 本文の破棄を記録できる応答を順に返し、各リクエストの指定を控える
+const tracked = (replies: { status: number; location?: string; text?: string }[]) => {
+  const cancelled: number[] = []
+  const inits: (RequestInit | undefined)[] = []
+  const fetch = spyOn(globalThis, 'fetch').mockImplementation(
+    Object.assign(
+      async (_input: string | URL | Request, init?: RequestInit) => {
+        const index = inits.length
+        inits.push(init)
+        const reply = replies[index]
+        if (!reply) throw new Error('Unexpected fetch')
+        if (reply.text !== undefined) return new Response(reply.text, { status: reply.status })
+        const body = new ReadableStream({
+          cancel: () => {
+            cancelled.push(index)
+          }
+        })
+        const headers = reply.location === undefined ? undefined : { location: reply.location }
+        return new Response(body, { status: reply.status, headers })
+      },
+      { preconnect: () => {} }
+    )
+  )
+  return { cancelled, inits, fetch }
+}
+
+test('gives every homepage and asset request its own timeout signal', async () => {
+  const timeout = spyOn(AbortSignal, 'timeout')
+  try {
+    const { inits } = tracked([
+      { status: 200, text: ',1:"ondemand.s",1:"abc"' },
+      { status: 200, text: 'legacy' }
+    ])
+    await fetchTransactionInputs()
+    expect(inits).toHaveLength(2)
+    for (const init of inits) expect(init?.signal).toBeInstanceOf(AbortSignal)
+    expect(inits[0]?.signal).not.toBe(inits[1]?.signal)
+    expect(timeout.mock.calls).toEqual([[10_000], [10_000]])
+  } finally {
+    timeout.mockRestore()
+  }
+})
+test('cancels redirect bodies before following homepage redirects', async () => {
+  const html = ',1:"ondemand.s",1:"abc"'
+  const { cancelled } = tracked([
+    { status: 302, location: '/home' },
+    { status: 307, location: '/home' },
+    { status: 200, text: html }
+  ])
+  expect(await fetchHomePageHtml()).toBe(html)
+  expect(cancelled).toEqual([0, 1])
+})
+test('cancels bodies of rejected homepage redirects and errors', async () => {
+  for (const reply of [
+    { status: 302, location: 'https://evil.example/' },
+    { status: 302 },
+    { status: 300 },
+    { status: 503 }
+  ]) {
+    const { cancelled, fetch } = tracked([reply])
+    await expect(fetchHomePageHtml()).rejects.toThrow()
+    expect(cancelled, String(reply.status)).toEqual([0])
+    fetch.mockRestore()
+  }
+})
+test('cancels bodies of asset redirects and errors', async () => {
+  for (const status of [302, 503]) {
+    const { cancelled, fetch } = tracked([{ status, location: 'https://evil.example/signer.js' }])
+    await expect(fetchOnDemandFileText(',1:"ondemand.s",1:"abc"')).rejects.toThrow(String(status))
+    expect(cancelled, String(status)).toEqual([0])
+    fetch.mockRestore()
+  }
+})

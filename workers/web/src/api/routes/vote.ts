@@ -1,5 +1,6 @@
 import { getPrisma } from '@api/db/prisma'
 import { getJwtPayload, verifyTokenOptional } from '@api/lib/token'
+import { limitBody } from '@api/middleware/body-limit'
 import { ipCheck } from '@api/middleware/ip-check'
 import { evaluateOnVote } from '@api/services/badge/index'
 import { pushEarnedBadges } from '@api/services/badge-push'
@@ -17,6 +18,8 @@ import { type RateLimitKeyFunc, rateLimit } from '@elithrar/workers-hono-rate-li
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import type { Context, Next } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+
+const MAX_BODY_BYTES = 4_096
 
 const getKey: RateLimitKeyFunc = (c: Context): string => {
   return `vote:${c.get('CLIENT_IP')}`
@@ -83,9 +86,10 @@ routes.openapi(
   createRoute({
     method: 'post',
     path: '/bulk',
-    middleware: [ipCheck, rateLimiter, verifyTokenOptional],
+    middleware: [ipCheck, rateLimiter, limitBody(MAX_BODY_BYTES), verifyTokenOptional],
     request: {
       body: {
+        required: true,
         content: {
           'application/json': {
             schema: BulkVoteRequestSchema
@@ -111,6 +115,7 @@ routes.openapi(
         description: 'バリデーションエラー'
       },
       403: { content: { 'application/json': { schema: VoteErrorSchema } }, description: 'IPアドレス検証エラー' },
+      413: { content: { 'application/json': { schema: VoteErrorSchema } }, description: '本文が上限を超過' },
       429: { content: { 'application/json': { schema: VoteErrorSchema } }, description: 'レート制限エラー' },
       503: {
         content: { 'application/json': { schema: VoteErrorSchema } },
@@ -170,7 +175,7 @@ routes.openapi(
   createRoute({
     method: 'post',
     path: '/:characterId',
-    middleware: [ipCheck, rateLimiter, verifyTokenOptional],
+    middleware: [ipCheck, rateLimiter, limitBody(MAX_BODY_BYTES), verifyTokenOptional],
     request: {
       params: z.object({
         characterId: z.string().nonempty()
@@ -194,6 +199,7 @@ routes.openapi(
         description: 'バリデーションエラーまたは投票済み'
       },
       403: { content: { 'application/json': { schema: VoteErrorSchema } }, description: 'IPアドレス検証エラー' },
+      413: { content: { 'application/json': { schema: VoteErrorSchema } }, description: '本文が上限を超過' },
       503: {
         content: { 'application/json': { schema: VoteErrorSchema } },
         description: 'キャラクター情報を取得できません'
