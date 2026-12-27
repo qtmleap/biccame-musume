@@ -26,7 +26,7 @@ export const BotSettingsLayout = ({
   children
 }: BotSettingsLayoutProps) => (
   <div className='min-h-screen bg-page-bg'>
-    <main className='mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6'>
+    <div className='mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6'>
       <Button variant='ghost' size='sm' className='-ml-2 mb-4 text-muted-foreground' asChild>
         <Link to={back.to}>
           <ArrowLeft className='size-4' />
@@ -41,7 +41,7 @@ export const BotSettingsLayout = ({
         {actions && <div className='flex flex-wrap items-center gap-2'>{actions}</div>}
       </header>
       {children}
-    </main>
+    </div>
   </div>
 )
 

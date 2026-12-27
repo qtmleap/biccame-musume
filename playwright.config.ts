@@ -12,6 +12,7 @@ export default defineConfig({
     'routes.test.ts',
     'sticky-check.spec.ts',
     'local-auth.spec.ts',
+    'frontend-core-journey.spec.ts',
     ...(runsVisualCheck ? ['visual-check.spec.ts'] : [])
   ],
   timeout: 30000,

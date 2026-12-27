@@ -53,7 +53,7 @@ const RotatingCharacterInfo = ({ characters }: { characters: StoreData[] }) => {
         className='mt-2'
       >
         <p className='text-2xl font-semibold'>{currentCharacter.character?.name}</p>
-        <p className='text-white/80'>{currentCharacter.store?.name}</p>
+        <p className='text-white/95'>{currentCharacter.store?.name}</p>
       </motion.div>
     </AnimatePresence>
   )
@@ -116,7 +116,7 @@ export const BirthdayHeroSection = ({ characters }: BirthdayHeroSectionProps) =>
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: DURATION.normal, delay: 0.3 }}
           >
-            <p className='text-sm font-medium text-white/80'>Today's Birthday</p>
+            <p className='text-sm font-medium text-white/95'>Today's Birthday</p>
             <motion.h2
               className='mt-1 text-3xl font-bold md:text-4xl'
               animate={{ scale: [1, 1.02, 1] }}
@@ -129,7 +129,7 @@ export const BirthdayHeroSection = ({ characters }: BirthdayHeroSectionProps) =>
             ) : (
               <div className='mt-2'>
                 <p className='text-2xl font-semibold'>{mainCharacter.character?.name}</p>
-                <p className='text-white/80'>{mainCharacter.store?.name}</p>
+                <p className='text-white/95'>{mainCharacter.store?.name}</p>
               </div>
             )}
           </motion.div>
@@ -141,7 +141,7 @@ export const BirthdayHeroSection = ({ characters }: BirthdayHeroSectionProps) =>
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: DURATION.normal, delay: 0.4 }}
           >
-            <Button asChild variant='secondary' size='sm'>
+            <Button asChild size='sm' className='bg-white text-zinc-900 hover:bg-white/90 font-semibold'>
               <Link to='/characters/$id' params={{ id: mainCharacter.id }}>
                 詳細を見る
               </Link>

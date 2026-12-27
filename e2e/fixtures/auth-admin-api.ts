@@ -202,6 +202,7 @@ const botStatus = (): AdminBotStatus => ({
     configured: true,
     queueConfigured: true,
     model: 'clef',
+    extractionModel: 'claude-sonnet-5-6',
     eventThreshold: 0.9,
     ignoreThreshold: 0.5,
     choiceThreshold: 0.9,
@@ -327,9 +328,21 @@ export const installAdminApi = async (page: Page, { authorized }: { authorized: 
           state.failNextSave = false
           return json(route, { error: 'configuration_unavailable' }, 503)
         }
+        const extractionModel = body.extractionModel === undefined ? state.bot.webhook.extractionModel : body.extractionModel
         const fieldThresholds = { ...state.bot.webhook.fieldThresholds, ...body.fieldThresholds }
-        state.bot.webhook = { ...state.bot.webhook, ...body.thresholds, model: body.model, fieldThresholds }
-        return json(route, { model: body.model, thresholds: body.thresholds, fieldThresholds })
+        state.bot.webhook = {
+          ...state.bot.webhook,
+          ...body.thresholds,
+          model: body.model,
+          extractionModel,
+          fieldThresholds
+        }
+        return json(route, {
+          model: body.model,
+          ...(body.extractionModel === undefined ? {} : { extractionModel }),
+          thresholds: body.thresholds,
+          fieldThresholds
+        })
       }
       if (pathname.startsWith('/api/admin/webhook/')) {
         if (method !== 'GET') state.webhookMutations.push(pathname)

@@ -37,7 +37,7 @@ const RouteComponent = () => {
                   href='https://biccame.jp/guideline/'
                   target='_blank'
                   rel='noopener noreferrer'
-                  className='text-brand hover:underline inline-flex items-center gap-1'
+                  className='text-link-foreground hover:underline inline-flex items-center gap-1'
                 >
                   キャラクター使用のガイドライン
                 </a>
@@ -57,7 +57,7 @@ const RouteComponent = () => {
                 href='https://biccame.jp/guideline/'
                 target='_blank'
                 rel='noopener noreferrer'
-                className='text-brand hover:underline inline-flex items-center gap-1'
+                className='text-link-foreground hover:underline inline-flex items-center gap-1'
               >
                 キャラクター使用のガイドライン
               </a>
@@ -183,7 +183,7 @@ const RouteComponent = () => {
                 href='https://biccame.jp/'
                 target='_blank'
                 rel='noopener noreferrer'
-                className='text-brand hover:underline inline-flex items-center gap-1.5 text-sm'
+                className='text-link-foreground hover:underline inline-flex items-center gap-1.5 text-sm'
               >
                 <ExternalLink className='h-4 w-4' />
                 ビッカメ娘公式サイト
@@ -192,7 +192,7 @@ const RouteComponent = () => {
                 href='https://x.com/biccameraE'
                 target='_blank'
                 rel='noopener noreferrer'
-                className='text-brand hover:underline inline-flex items-center gap-1.5 text-sm'
+                className='text-link-foreground hover:underline inline-flex items-center gap-1.5 text-sm'
               >
                 <ExternalLink className='h-4 w-4' />
                 公式X (Twitter) @biccameraE
@@ -201,7 +201,7 @@ const RouteComponent = () => {
                 href='https://www.biccamera.com/'
                 target='_blank'
                 rel='noopener noreferrer'
-                className='text-brand hover:underline inline-flex items-center gap-1.5 text-sm'
+                className='text-link-foreground hover:underline inline-flex items-center gap-1.5 text-sm'
               >
                 <ExternalLink className='h-4 w-4' />
                 株式会社ビックカメラ

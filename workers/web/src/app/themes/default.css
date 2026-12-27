@@ -58,6 +58,7 @@
   /* Brand */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-link-foreground: var(--link-foreground);
 
   /* Status badges */
   --color-status-upcoming: var(--status-upcoming);

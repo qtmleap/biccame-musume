@@ -2,7 +2,7 @@ import type { ClefAnswer } from '@biccame/shared/event-detect/clef'
 import type { FieldThresholds } from '@biccame/shared/event-detect/detection'
 import type { AdminBotStatus } from '@biccame/shared/schemas/admin-bot.dto'
 import { StoreDataSchema } from '@biccame/shared/schemas/store.dto'
-import type { WebhookJob } from '@biccame/shared/schemas/webhook.dto'
+import { DEFAULT_EXTRACTION_MODEL, type WebhookJob } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createStore, Provider } from 'jotai'
@@ -85,6 +85,7 @@ export const botStatus = (choiceThreshold: number, fieldThresholds: Partial<Fiel
     configured: true,
     queueConfigured: true,
     model: 'clef',
+    extractionModel: DEFAULT_EXTRACTION_MODEL,
     eventThreshold: 0.9,
     ignoreThreshold: 0.5,
     choiceThreshold,

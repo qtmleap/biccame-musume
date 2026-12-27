@@ -5,6 +5,7 @@ import {
   resolveFieldThresholds
 } from '@biccame/shared/event-detect/detection'
 import { AdminBotConfigurationRequestSchema, type EventThresholds } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import {
   botConfigurationForm,
   eventThresholdInputValue,
@@ -38,6 +39,8 @@ const savedEvent: EventThresholds = { eventThreshold: 0.9, ignoreThreshold: 0.5,
 const base = {
   savedModel: 'clef',
   selectedModel: null,
+  savedExtractionModel: DEFAULT_EXTRACTION_MODEL,
+  extractionModelDraft: null,
   savedEventThresholds: savedEvent,
   savedThresholds: saved,
   drafts: {},
@@ -144,7 +147,12 @@ describe('botConfigurationForm', () => {
     const form = botConfigurationForm(base)
     expect(form.canSave).toBe(false)
     expect(form.errors).toEqual({})
-    expect(form.request).toEqual({ model: 'clef', thresholds: savedEvent, fieldThresholds: saved })
+    expect(form.request).toEqual({
+      model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
+      thresholds: savedEvent,
+      fieldThresholds: saved
+    })
   })
 
   test('値を変えると有効になり、変えた項目だけが 0〜1 に変換されて送られる', () => {
@@ -153,12 +161,14 @@ describe('botConfigurationForm', () => {
     expect(form.errors).toEqual({})
     expect(form.request).toEqual({
       model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       thresholds: savedEvent,
       fieldThresholds: { ...saved, status: 0.825 }
     })
     const twoFields = botConfigurationForm({ ...base, drafts: { status: '90', start_date: '99.5' } })
     expect(twoFields.request).toEqual({
       model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       thresholds: savedEvent,
       fieldThresholds: { ...saved, status: 0.9, start_date: 0.995 }
     })
@@ -180,7 +190,12 @@ describe('botConfigurationForm', () => {
   test('モデルだけが変わっても有効で、選択中のモデルを送る', () => {
     const form = botConfigurationForm({ ...base, selectedModel: 'clef-flash' })
     expect(form.canSave).toBe(true)
-    expect(form.request).toEqual({ model: 'clef-flash', thresholds: savedEvent, fieldThresholds: saved })
+    expect(form.request).toEqual({
+      model: 'clef-flash',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
+      thresholds: savedEvent,
+      fieldThresholds: saved
+    })
     expect(botConfigurationForm({ ...base, selectedModel: 'clef' }).canSave).toBe(false)
   })
 
@@ -189,6 +204,7 @@ describe('botConfigurationForm', () => {
     expect(form.canSave).toBe(true)
     expect(form.request).toEqual({
       model: 'clef-flash',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       thresholds: savedEvent,
       fieldThresholds: { ...saved, status: 0.7 }
     })
@@ -231,6 +247,7 @@ describe('botConfigurationForm', () => {
     const loading = botConfigurationForm({
       ...base,
       savedModel: undefined,
+      savedExtractionModel: undefined,
       savedEventThresholds: undefined,
       savedThresholds: undefined
     })
@@ -287,7 +304,12 @@ describe('botConfigurationForm: 判定全体の3つ', () => {
       const form = botConfigurationForm({ ...base, drafts: { [key]: text } })
       expect(form.errors, key).toEqual({})
       expect(form.canSave, key).toBe(true)
-      expect(form.request, key).toEqual({ model: 'clef', thresholds: expected, fieldThresholds: saved })
+      expect(form.request, key).toEqual({
+        model: 'clef',
+        extractionModel: DEFAULT_EXTRACTION_MODEL,
+        thresholds: expected,
+        fieldThresholds: saved
+      })
     }
   })
 
@@ -391,6 +413,7 @@ describe('botConfigurationForm: 判定全体の3つ', () => {
     expect(form.canSave).toBe(true)
     expect(form.request).toEqual({
       model: 'clef-flash',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       thresholds: { eventThreshold: 0.95, ignoreThreshold: 0.5, choiceThreshold: 0.85 },
       fieldThresholds: { ...saved, status: 0.7 }
     })

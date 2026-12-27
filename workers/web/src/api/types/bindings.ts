@@ -52,6 +52,8 @@ export type Bindings = VerifyFirebaseAuthEnv & {
   WEBHOOK_SECRET_KEY?: string
   EVENT_DETECTION_QUEUE?: Queue<{ postId: string } | SocialQueueMessage>
   EVENT_DETECTION_MODEL?: string
+  /** 配布物の抽出とタイトル生成に使う Claude モデル（管理画面の保存値が優先。未設定なら既定値） */
+  EVENT_EXTRACTION_MODEL?: string
   EVENT_DETECTION_THRESHOLD?: string
   EVENT_DETECTION_IGNORE_THRESHOLD?: string
   EVENT_DETECTION_CHOICE_THRESHOLD?: string

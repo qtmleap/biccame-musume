@@ -88,7 +88,7 @@ export const CharacterOngoingEvents = ({ storeKey }: CharacterOngoingEventsProps
         <Link
           to='/events'
           search={{ store: storeKey }}
-          className='inline-flex items-center gap-1 text-sm text-brand hover:underline'
+          className='inline-flex items-center gap-1 text-sm text-link-foreground hover:underline'
         >
           もっと見る
           <ChevronRight className='h-4 w-4' />

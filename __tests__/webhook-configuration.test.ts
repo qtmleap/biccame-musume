@@ -6,7 +6,9 @@ import {
   detectionConfiguration,
   EVENT_DETECTION_FIELD_THRESHOLDS_KEY,
   EVENT_DETECTION_MODEL_KEY,
-  EVENT_DETECTION_THRESHOLDS_KEY
+  EVENT_DETECTION_THRESHOLDS_KEY,
+  EVENT_EXTRACTION_MODEL_KEY,
+  resolveExtractionModel
 } from '@api/services/webhook-config'
 import type { Bindings } from '@api/types/bindings'
 import {
@@ -20,6 +22,7 @@ import {
   type EventThresholds,
   EventThresholdsSchema
 } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { csrf } from 'hono/csrf'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
@@ -71,8 +74,15 @@ const editedEventThresholds: EventThresholds = { eventThreshold: 0.92, ignoreThr
 const configurationBody = (
   model: string,
   fieldThresholds: unknown = editedThresholds,
-  thresholds: unknown = editedEventThresholds
-) => ({ model, thresholds, fieldThresholds })
+  thresholds: unknown = editedEventThresholds,
+  extractionModel: unknown = 'claude-opus-5-6'
+) => ({ model, extractionModel, thresholds, fieldThresholds })
+// 抽出モデルを知らない古いクライアント（PWA のキャッシュ）が送る body。
+const legacyConfigurationBody = (model: string) => ({
+  model,
+  thresholds: editedEventThresholds,
+  fieldThresholds: editedThresholds
+})
 
 test('missing override uses environment bootstrap or clef default; valid override wins', async () => {
   await withKV(async (env) => {
@@ -97,6 +107,76 @@ test('invalid stored model warns without disclosing stored data and falls back t
     } finally {
       warning.mockRestore()
     }
+  })
+})
+
+test('extraction model: default, then environment, then the stored override', async () => {
+  await withKV(async (env) => {
+    const expectModel = async (environment: Bindings, expected: string) => {
+      expect((await detectionConfiguration(environment)).extractionModel).toBe(expected)
+      expect(await resolveExtractionModel(environment)).toBe(expected)
+    }
+    const configured = { ...env, EVENT_EXTRACTION_MODEL: 'claude-haiku-5-5' }
+    expect(DEFAULT_EXTRACTION_MODEL).toBe('claude-sonnet-5-6')
+    await expectModel(env, DEFAULT_EXTRACTION_MODEL)
+    await expectModel(configured, 'claude-haiku-5-5')
+    await env.BICCAME_MUSUME_EVENTS.put(EVENT_EXTRACTION_MODEL_KEY, 'claude-opus-5-6')
+    await expectModel(configured, 'claude-opus-5-6')
+    // 保存値が有効なら、環境変数が不正でも動く。
+    await expectModel({ ...env, EVENT_EXTRACTION_MODEL: 'invalid model' }, 'claude-opus-5-6')
+    // 判定モデルには影響しない。
+    expect((await detectionConfiguration(configured)).model).toBe('clef')
+  })
+})
+
+test('invalid stored extraction model warns without disclosing it and falls back; an invalid environment value throws', async () => {
+  await withKV(async (env) => {
+    const warning = spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const stored = ['synthetic private value', '-synthetic-private', `synthetic-private-${'a'.repeat(100)}`, '']
+      for (const value of stored) {
+        await env.BICCAME_MUSUME_EVENTS.put(EVENT_EXTRACTION_MODEL_KEY, value)
+        warning.mockClear()
+        const configured = { ...env, EVENT_EXTRACTION_MODEL: 'claude-haiku-5-5' }
+        expect((await detectionConfiguration(configured)).extractionModel, value).toBe('claude-haiku-5-5')
+        expect(await resolveExtractionModel(configured), value).toBe('claude-haiku-5-5')
+        expect((await detectionConfiguration(env)).extractionModel, value).toBe(DEFAULT_EXTRACTION_MODEL)
+        expect(await resolveExtractionModel(env), value).toBe(DEFAULT_EXTRACTION_MODEL)
+        // 固定の文だけを出し、保存値は出さない。
+        expect(warning.mock.calls, value).toEqual(
+          Array.from({ length: 4 }, () => ['Invalid stored event extraction model; using environment configuration'])
+        )
+      }
+      const broken = { ...env, EVENT_EXTRACTION_MODEL: 'invalid model' }
+      for (const reset of [async () => {}, () => env.BICCAME_MUSUME_EVENTS.delete(EVENT_EXTRACTION_MODEL_KEY)]) {
+        await reset()
+        await expect(detectionConfiguration(broken)).rejects.toThrow('Invalid event detection configuration')
+        await expect(resolveExtractionModel(broken)).rejects.toThrow('Invalid event detection configuration')
+      }
+    } finally {
+      warning.mockRestore()
+    }
+  })
+})
+
+test('a save without extractionModel keeps the stored one and returns the legacy strict response shape', async () => {
+  await withKV(async (env) => {
+    const read = () => env.BICCAME_MUSUME_EVENTS.get(EVENT_EXTRACTION_MODEL_KEY, 'text')
+    const configured = { ...env, EVENT_EXTRACTION_MODEL: 'claude-haiku-5-5' }
+    const expectSaved = async () => {
+      const response = await save(legacyConfigurationBody('clef-flash'), configured)
+      expect(response.status).toBe(200)
+      const body: unknown = await response.json()
+      expect(body).toEqual(legacyConfigurationBody('clef-flash'))
+      expect(typeof body === 'object' && body !== null && 'extractionModel' in body).toBe(false)
+    }
+    // 未保存なら抽出モデルのキーは書かず、旧 strictObject 応答検証（extractionModel なし）と互換な形を返す。
+    await expectSaved()
+    expect(await read()).toBeNull()
+    await env.BICCAME_MUSUME_EVENTS.put(EVENT_EXTRACTION_MODEL_KEY, 'claude-opus-5-6')
+    await expectSaved()
+    expect(await read()).toBe('claude-opus-5-6')
+    expect(await env.BICCAME_MUSUME_EVENTS.get(EVENT_DETECTION_MODEL_KEY, 'text')).toBe('clef-flash')
   })
 })
 
@@ -154,7 +234,11 @@ test('save validates the exact payload before writing and never reads eventual K
     configurationBody('clef', { ...editedThresholds, status: 1.1 }),
     configurationBody('clef', { ...editedThresholds, status: -0.1 }),
     configurationBody('clef', { ...editedThresholds, status: '0.9' }),
-    configurationBody('clef', { ...editedThresholds, status: null })
+    configurationBody('clef', { ...editedThresholds, status: null }),
+    // 抽出モデルの不正: 空・空白だけ・途中の空白・先頭の記号・使えない文字・101文字・文字列以外。
+    ...['', '   ', 'claude sonnet', '-claude', 'claude\nsonnet', 'クロード', 'a'.repeat(101), null, 1].map((value) =>
+      configurationBody('clef', editedThresholds, editedEventThresholds, value)
+    )
   ]
   for (const payload of invalid) {
     expect((await save(payload, env)).status, JSON.stringify(payload)).toBe(400)
@@ -165,17 +249,29 @@ test('save validates the exact payload before writing and never reads eventual K
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
     const body: unknown = await response.json()
-    expect(body).toEqual({ model, thresholds: editedEventThresholds, fieldThresholds: editedThresholds })
+    expect(body).toEqual(configurationBody(model))
   }
-  // 判定全体の3つ → 項目別 → モデルの順に、3回の put をする。
+  // 判定全体の3つ → 項目別 → 判定モデル → 抽出モデルの順に、4回の put をする。
   expect(writes).toEqual([
     [EVENT_DETECTION_THRESHOLDS_KEY, JSON.stringify(editedEventThresholds)],
     [EVENT_DETECTION_FIELD_THRESHOLDS_KEY, JSON.stringify(editedThresholds)],
     [EVENT_DETECTION_MODEL_KEY, 'clef'],
+    [EVENT_EXTRACTION_MODEL_KEY, 'claude-opus-5-6'],
     [EVENT_DETECTION_THRESHOLDS_KEY, JSON.stringify(editedEventThresholds)],
     [EVENT_DETECTION_FIELD_THRESHOLDS_KEY, JSON.stringify(editedThresholds)],
-    [EVENT_DETECTION_MODEL_KEY, 'clef-flash']
+    [EVENT_DETECTION_MODEL_KEY, 'clef-flash'],
+    [EVENT_EXTRACTION_MODEL_KEY, 'claude-opus-5-6']
   ])
+  // 抽出モデルは候補以外の ID・100文字も受け付け、前後の空白は除いて保存する。
+  for (const [value, saved] of [
+    ['anthropic/claude-x:1.0_beta', 'anthropic/claude-x:1.0_beta'],
+    ['a'.repeat(100), 'a'.repeat(100)],
+    ['  claude-haiku-5-5  ', 'claude-haiku-5-5']
+  ]) {
+    const response = await save(configurationBody('clef', editedThresholds, editedEventThresholds, value), env)
+    expect(response.status, value).toBe(200)
+    expect(writes.at(-1), value).toEqual([EVENT_EXTRACTION_MODEL_KEY, saved])
+  }
   // 上限の 1 とごく小さい値も受け付ける。
   const boundary = Object.fromEntries(FIELD_THRESHOLD_KEYS.map((key) => [key, key === 'status' ? 0.001 : 1]))
   expect((await save(configurationBody('clef', boundary), env)).status).toBe(200)
@@ -216,7 +312,7 @@ test('EventThresholdsSchema requires every key and ignoreThreshold strictly belo
   for (const value of invalid) expect(EventThresholdsSchema.safeParse(value).success, JSON.stringify(value)).toBe(false)
 })
 
-test('any put failing returns 503; event thresholds, then field thresholds, are written before the model', async () => {
+test('any put failing returns 503; event thresholds, then field thresholds, are written before the models', async () => {
   const writes: string[] = []
   const envFailingOn = (failing: string) => ({
     BICCAME_MUSUME_EVENTS: {
@@ -243,8 +339,19 @@ test('any put failing returns 503; event thresholds, then field thresholds, are 
   expect(modelFail.status).toBe(503)
   const modelBody: unknown = await modelFail.json()
   expect(modelBody).toEqual({ error: 'configuration_unavailable' })
-  // モデルの書き込みだけ失敗した場合、2種類のしきい値は先に書き込み済み（3回の put は原子的ではない）。
+  // 判定モデルの書き込みに失敗したら、抽出モデルは書かない。2種類のしきい値は先に書き込み済み（put は原子的ではない）。
   expect(writes).toEqual([EVENT_DETECTION_THRESHOLDS_KEY, EVENT_DETECTION_FIELD_THRESHOLDS_KEY])
+  writes.length = 0
+  const extractionFail = await save(configurationBody('clef-flash'), envFailingOn(EVENT_EXTRACTION_MODEL_KEY))
+  expect(extractionFail.status).toBe(503)
+  const extractionBody: unknown = await extractionFail.json()
+  expect(extractionBody).toEqual({ error: 'configuration_unavailable' })
+  // 抽出モデルは最後。書き込みに失敗したときは、他の3つは書き込み済み。
+  expect(writes).toEqual([
+    EVENT_DETECTION_THRESHOLDS_KEY,
+    EVENT_DETECTION_FIELD_THRESHOLDS_KEY,
+    EVENT_DETECTION_MODEL_KEY
+  ])
 })
 
 test('field thresholds default from the common threshold, and stored values replace them', async () => {
@@ -441,6 +548,8 @@ test('status response carries the effective field thresholds, defaults first and
     const after = await read()
     expect(after.fieldThresholds).toEqual(editedThresholds)
     expect(after.model).toBe('clef-flash')
+    expect(before.extractionModel).toBe(DEFAULT_EXTRACTION_MODEL)
+    expect(after.extractionModel).toBe('claude-opus-5-6')
     // 判定全体の3つは、保存した値に変わる（環境変数の値ではなくなる）。
     expect(after).toMatchObject(editedEventThresholds)
     // 保存したキーは KV に8項目の JSON で入る。
