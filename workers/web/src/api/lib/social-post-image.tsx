@@ -13,7 +13,6 @@ export { storeChunks } from './social-post-image-common'
 export {
   dateColumnWidth,
   planSummaryRow,
-  type SummaryRowLayout,
   summaryTitleLayout
 } from './social-post-summary-layout'
 

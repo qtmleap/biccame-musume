@@ -68,8 +68,6 @@ export const webhookPostStatusIsTentative = (job: PostStatusFields, threshold: n
 export const webhookPostStatusTentativeReason = (threshold: number): string =>
   `確信度がしきい値(${percentLabel(threshold)})未満のため未確定`
 
-export const webhookModelLabel = (model: WebhookJob['model']): string => (model === null ? '—' : model)
-
 const JOB_LABELS: Readonly<Record<string, string>> = {
   queued: '処理待ち',
   processing: '判定中',

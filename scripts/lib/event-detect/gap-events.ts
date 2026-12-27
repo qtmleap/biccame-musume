@@ -16,7 +16,7 @@ import {
   runExtract
 } from './extract'
 import type { JudgeEndpoint } from './judge'
-import { writeAtomic } from './store'
+import { writeAtomic } from './store-io'
 
 // 登録漏れ候補の投稿を、店舗ごとに古い順に読んで同じイベントにまとめる。
 // 候補（analysis.ts の coverageGaps）は強シグナルの投稿のうち D1 イベント期間に入らないもので、同じイベントを

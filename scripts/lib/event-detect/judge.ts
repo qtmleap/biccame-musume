@@ -6,7 +6,7 @@ import type { ClefQuestion } from '@biccame/shared/event-detect/clef'
 import type { Analysis, PostRow, StoreAccount } from './analysis'
 import { QUESTION_VERSION } from './decide'
 import { buildRequest } from './evaluate'
-import { writeAtomic } from './store'
+import { writeAtomic } from './store-io'
 
 // 通過した投稿を Claude Haiku 5.5 で判定する。2026-10-08 の評価（正解 389 件）で一番よかった構成をそのまま使う:
 // Clef と同じ state と質問（QUESTION_VERSION）、ツール 1 つの入力スキーマで回答を選択肢に制約し、
