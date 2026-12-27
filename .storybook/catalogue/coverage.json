@@ -733,13 +733,6 @@
     },
     {
       "file": "workers/web/src/app/components/admin/webhook-labels.ts",
-      "name": "webhookModelLabel",
-      "kind": "support",
-      "storyIds": [],
-      "reason": "Noncomponent utility/hook/constant; exercised by the relevant production consumer."
-    },
-    {
-      "file": "workers/web/src/app/components/admin/webhook-labels.ts",
       "name": "webhookJobLabel",
       "kind": "support",
       "storyIds": [],

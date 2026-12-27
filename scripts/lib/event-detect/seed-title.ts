@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { CATEGORY_CRITERIA } from './decide'
 import { type CallStats, callTool, emptyStats, JUDGE_MODEL, type JudgeEndpoint, type Validated } from './judge'
 import { GapStatusSchema } from './schema'
-import { writeAtomic } from './store'
+import { writeAtomic } from './store-io'
 
 // seed のタイトルを Claude Haiku に D1 流の名前で付けさせる。1 イベント 1 リクエストで、ツール 1 つ（title）に答えさせる。
 // 手本は D1 の正解データ（gold.json）から実行時に作る。結果はリクエスト内容のハッシュごとに保存し、保存済みは呼ばない。

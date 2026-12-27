@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import type { ClefModel, ClefRequest } from '@biccame/shared/event-detect/clef'
 import { callClef } from './decide'
 import { describeEvent, describeMention, type EmulatedEvent, type Mention, type Verifier } from './emulate'
-import { writeAtomic } from './store'
+import { writeAtomic } from './store-io'
 
 // 「新規」と判断された言及を Clef で確かめる。Haiku は進行中のイベントの一覧を見たうえで new を選んだが、
 // 別のモデルに同じ一覧を見せて「どれと同じか」を選ばせ、既存のイベントを高い確率で選んだら合流させる。

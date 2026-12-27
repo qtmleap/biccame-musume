@@ -3,7 +3,7 @@ import { processWebhookJob } from '@api/services/webhook-process'
 import dayjs from 'dayjs'
 import { z } from 'zod'
 import { seedTargetEvent } from './webhook-link-ended'
-import { candidateOf, ENDED, type Status, setup, type Value } from './webhook-linked-event'
+import { ENDED, type Status, setup, type Value } from './webhook-linked-event'
 import { makePost } from './webhook-multiple-events'
 
 // 終了・継続の投稿の自動連携（提案の確率がしきい値以上で、保留の理由が状態だけのとき）の統合テストが共有するセットアップ。
@@ -104,8 +104,6 @@ export const rewindToStoredResult = async (value: Pick<Value, 'env'>, postId: st
     .bind(postId)
     .run()
 }
-
-export { candidateOf }
 
 /**
  * 連携先の読み取り（planEndedLink の SELECT updated_at,ended_at,start_date FROM events）が返った直後に run を実行する。

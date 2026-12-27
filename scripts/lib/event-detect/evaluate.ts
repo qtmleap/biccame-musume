@@ -14,7 +14,7 @@ import {
   valueQuestions
 } from './decide'
 import type { GoldEvent, ReferenceType } from './gold'
-import { writeAtomic } from './store'
+import { writeAtomic } from './store-io'
 
 // 正解データに対して Clef を流し、項目ごとの正解率を出す。判定は .cache/event-detect/clef/ に
 // 投稿・モデル・質問の版ごとに保存し、再実行時は呼び直さない。

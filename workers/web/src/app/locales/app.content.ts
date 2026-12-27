@@ -54,4 +54,3 @@ export const BADGE_RARITY_LABELS = appContent.content.badge.rarity as Record<
   'common' | 'rare' | 'epic' | 'legendary' | 'mythic',
   string
 >
-export const BADGE_TEMPLATES = appContent.content.badge.template
