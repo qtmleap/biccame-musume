@@ -1,3 +1,4 @@
+import { useQueryErrorResetBoundary } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { AlertCircle, Home, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -14,14 +15,14 @@ type ErrorFallbackProps = {
  */
 export const ErrorFallback = ({ error, reset }: ErrorFallbackProps) => {
   const router = useRouter()
+  const { reset: resetQueryErrors } = useQueryErrorResetBoundary()
   const message = error instanceof Error ? error.message : String(error)
 
   const handleReset = () => {
-    if (reset) {
-      reset()
-    } else {
-      router.invalidate()
-    }
+    // 先に React Query のエラーを解除しないと、再描画時に再取得されず同じエラーが投げ直される。
+    resetQueryErrors()
+    reset?.()
+    router.invalidate()
   }
 
   return (
@@ -50,7 +51,8 @@ export const ErrorFallback = ({ error, reset }: ErrorFallbackProps) => {
             再読み込み
           </Button>
           <Button asChild variant='outline' size='lg'>
-            <Link to='/'>
+            {/* エラー境界は遷移で解除されるが、React Query のエラーは残り遷移先で投げ直されるため、ここで解除する。 */}
+            <Link to='/' onClick={resetQueryErrors}>
               <Home className='mr-2 size-5' />
               トップページに戻る
             </Link>

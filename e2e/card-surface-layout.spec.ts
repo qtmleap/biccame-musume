@@ -1,12 +1,16 @@
-import { execSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
-import { characters } from './character-search-layout/fixtures'
+import { characters, events, ranking } from './card-surface-layout/fixtures'
 
-const phase = process.env.B07_PHASE ?? 'after'
-const scratch = resolve('.superpowers/sdd/2026-10-02-ui-ux-design-plan/scratch/b07', phase)
+const MD_WIDTH = 768
+// 表彰台は md 以上だけに出て、2 位・1 位・3 位の順に並ぶ。
+const podiumOrder = [ranking[1], ranking[0], ranking[2], ...ranking.slice(3)]
+// 描画されるカードのリンク先を画面の並び順で並べたもの。合成データだけから決まる。
+const expectedCardIds = (width: number) => [
+  ...characters.map((character) => `/characters/${character.id}`),
+  ...events.map((event) => `/events/${event.uuid}`),
+  ...events.map((event) => `/events/${event.uuid}`),
+  ...(width < MD_WIDTH ? ranking : podiumOrder).map((character) => `/characters/${character.id}`)
+]
 const setup = async (page: Page, theme: string) => {
   await page.addInitScript(() => {
     localStorage.setItem('biccame-sort-type', JSON.stringify('character_birthday'))
@@ -32,6 +36,28 @@ const setup = async (page: Page, theme: string) => {
     )
     .toBe(true)
 }
+// ホバーの反応は CSS を止めても motion が JS で反映するので、カードの位置と変形が描画をまたいで変わらなくなるまで待つ。
+const waitForStableCards = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const snapshot = () =>
+          JSON.stringify(
+            [...document.querySelectorAll('section[data-surface] .bg-card')].map((card) => {
+              const r = card.getBoundingClientRect()
+              const rotate = card.parentElement
+              return [r.x, r.y, r.width, r.height, rotate ? getComputedStyle(rotate).transform : '']
+            })
+          )
+        const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+        await nextFrame()
+        const before = snapshot()
+        await nextFrame()
+        await nextFrame()
+        return before === snapshot() && document.getAnimations().every((a) => a.playState !== 'running')
+      })
+    )
+    .toBe(true)
 const measure = async (page: Page, theme: string) => {
   await page.evaluate(async () => {
     for (const family of ['Noto Sans JP', 'Zen Maru Gothic', 'M PLUS 1 Code'])
@@ -159,61 +185,40 @@ const noOverlap = (cards: Awaited<ReturnType<typeof measure>>['cards']) => {
 }
 for (const theme of ['light', 'dark'])
   for (const width of [320, 375, 430, 768, 1024, 1280, 1440])
-    test(`${theme} ${width} surfaces`, async ({ page }) => {
-      await mkdir(scratch, { recursive: true })
+    test(`${theme} ${width} surfaces`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 })
       await setup(page, theme)
-      const beforeCapture = await measure(page, theme)
-      await page.screenshot({ path: resolve(scratch, `${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+      await measure(page, theme)
+      await page.screenshot({
+        path: info.outputPath(`${theme}-${width}.png`),
+        fullPage: true,
+        animations: 'disabled'
+      })
       // 撮影直後の状態を待機せず記録し、後の安定化で無効な撮影を隠さない。
       const immediatePostOpacity = await page.evaluate(() =>
         [...document.querySelectorAll('html,body,#root,#root *')].map((e) => getComputedStyle(e).opacity)
       )
       const afterCapture = await measure(page, theme)
-      await writeFile(
-        resolve(scratch, `${theme}-${width}.json`),
-        JSON.stringify(
-          {
-            phase,
-            theme,
-            width,
-            sortMode: 'character_birthday',
-            incidentalRandom: 0.5,
-            head: execSync('git rev-parse HEAD').toString().trim(),
-            specSHA256: createHash('sha256')
-              .update(await readFile('e2e/card-surface-layout.spec.ts'))
-              .digest('hex'),
-            sourceDiffSHA256: createHash('sha256')
-              .update(
-                execSync(
-                  'git diff -- workers/web/src/app/lib/sticker.ts workers/web/src/app/components/character-list-card.tsx workers/web/src/app/components/home/event-list-item.tsx workers/web/src/app/components/events/event-grid-item.tsx workers/web/src/app/components/ranking/ranking-row.tsx'
-                )
-              )
-              .digest('hex'),
-            beforeCapture,
-            afterCapture,
-            immediatePostOpacity
-          },
-          null,
-          2
-        )
-      )
       expect(immediatePostOpacity.every((v) => v === '1')).toBe(true)
-      if (phase === 'before') return
-      const baseline = JSON.parse(await readFile(resolve(scratch, '../before', `${theme}-${width}.json`), 'utf8'))
-      expect(afterCapture.cards.map((c) => c.id)).toEqual(baseline.afterCapture.cards.map((c: { id: string }) => c.id))
+      expect(afterCapture.cards.map((c) => c.id)).toEqual(expectedCardIds(width))
       expect(afterCapture.scrollWidth).toBeLessThanOrEqual(width)
       noOverlap(afterCapture.cards)
       for (const c of afterCapture.cards.filter((c) => !c.premium)) {
         expect(c.transform).toBe('none')
-        expect(c.padding).toBe('12px')
+        // イベントのカードだけ、md 未満で余白を詰める。
+        const isEventCard = c.surface === 'home' || c.surface === 'events'
+        expect(c.padding).toBe(isEventCard && width < MD_WIDTH ? '10px' : '12px')
       }
       for (const c of afterCapture.cards.filter((c) => c.premium)) expect(c.transform).not.toBe('none')
       const characterCards = afterCapture.cards.filter((c) => c.surface === 'characters').slice(0, 3)
       expect(new Set(characterCards.map((c) => c.layoutHeight)).size).toBe(1)
       for (const surface of ['home', 'events']) {
         const cards = afterCapture.cards.filter((c) => c.surface === surface)
-        expect(new Set(cards.map((c) => c.title?.box.height)).size).toBe(1)
+        // 長いイベント名は 2 行で打ち切り、行数が違っても同じ段のカードは高さが揃う。
+        const twoLines = width < MD_WIDTH ? 40 : 48
+        for (const c of cards) expect(c.title?.box.height).toBeLessThanOrEqual(twoLines)
+        for (const top of new Set(cards.map((c) => c.box.y)))
+          expect(new Set(cards.filter((c) => c.box.y === top).map((c) => c.layoutHeight)).size).toBe(1)
       }
       for (const surface of ['characters', 'home', 'events', 'ranking']) {
         const section = page.locator(`[data-surface=${surface}]`)
@@ -223,7 +228,7 @@ for (const theme of ['light', 'dark'])
           .first()
         await target.scrollIntoViewIfNeeded()
         await target.hover()
-        await page.waitForTimeout(350)
+        await waitForStableCards(page)
         noOverlap((await measure(page, theme)).cards)
         await target.focus()
         await expect(target).toBeFocused()
