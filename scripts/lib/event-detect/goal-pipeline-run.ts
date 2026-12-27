@@ -56,7 +56,8 @@ export const runGoalPipeline = async ({
       async (url, init) => {
         calls.count += 1
         return await extractionFetcher(url, init)
-      }
+      },
+      GOAL_PIPELINE_PROFILE.extractionModel
     )
     const parsed = GoalExtractionSchema.safeParse(module.validateEventExtraction(post, raw))
     if (!parsed.success) throw new Error('Invalid pipeline extraction')

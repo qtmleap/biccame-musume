@@ -6,6 +6,7 @@ import dayjs from 'dayjs'
 import { CheckCircle2, Inbox, RefreshCw, Send, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { BotActionConfirmation } from '@/components/admin/bot-action-confirmation'
+import { ExtractionModelRow } from '@/components/admin/bot-extraction-model-row'
 import { BotSettingRow, BotSettingsLayout } from '@/components/admin/bot-settings-layout'
 import { EVENT_THRESHOLD_ROWS, FIELD_THRESHOLD_NOTES, ThresholdRow } from '@/components/admin/bot-threshold-rows'
 import {
@@ -92,6 +93,8 @@ export const BotManagement = () => {
   const connection = useAdminBotConnection()
   const configuration = useAdminBotConfiguration()
   const [selectedModel, setSelectedModel] = useState<ClefModel | null>(null)
+  const [extractionModelDraft, setExtractionModelDraft] = useState<string | null>(null)
+  const [customExtractionModel, setCustomExtractionModel] = useState(false)
   // 編集中のしきい値（%の入力文字列）。判定全体の3つと項目別の12項目。編集していない項目は保存済みの値を出す。
   const [drafts, setDrafts] = useState<FieldThresholdDrafts>({})
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -108,6 +111,8 @@ export const BotManagement = () => {
   const form = botConfigurationForm({
     savedModel: status.data?.webhook.model,
     selectedModel,
+    savedExtractionModel: status.data?.webhook.extractionModel,
+    extractionModelDraft,
     savedEventThresholds,
     savedThresholds,
     drafts,
@@ -286,6 +291,17 @@ export const BotManagement = () => {
                   </SelectContent>
                 </Select>
               </BotSettingRow>
+              <ExtractionModelRow
+                value={extractionModelDraft === null ? status.data.webhook.extractionModel : extractionModelDraft}
+                customMode={customExtractionModel}
+                error={form.extractionModelError}
+                disabled={configuration.isPending}
+                onChange={(value, customMode) => {
+                  setExtractionModelDraft(value)
+                  setCustomExtractionModel(customMode)
+                  configuration.reset()
+                }}
+              />
               {EVENT_THRESHOLD_ROWS.map(({ key, label, note }) => (
                 <ThresholdRow
                   key={key}
@@ -345,8 +361,14 @@ export const BotManagement = () => {
           disabled={!form.canSave}
           onClick={() => {
             if (form.request !== null) {
-              // 保存後は status キャッシュが保存値に更新されるので、編集中の入力（3つと項目別の全て）は捨てて保存済みの値を出す。
-              configuration.mutate(form.request, { onSuccess: () => setDrafts({}) })
+              // 保存後は status キャッシュが保存値に更新されるので、編集中の入力（抽出モデルとしきい値）は捨てて保存済みの値を出す。
+              configuration.mutate(form.request, {
+                onSuccess: () => {
+                  setDrafts({})
+                  setExtractionModelDraft(null)
+                  setCustomExtractionModel(false)
+                }
+              })
             }
           }}
         >

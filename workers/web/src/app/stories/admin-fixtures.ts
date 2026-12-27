@@ -1,5 +1,5 @@
 import type { EmulatedEventRow, EventView, PostView } from '@biccame/shared/event-detect/viewer'
-import type { WebhookJob } from '@biccame/shared/schemas/webhook.dto'
+import { DEFAULT_EXTRACTION_MODEL, type WebhookJob } from '@biccame/shared/schemas/webhook.dto'
 import { events, now } from '@/stories/catalogue-fixtures'
 import type { client } from '../utils/client/index'
 
@@ -145,6 +145,7 @@ export const adminResponses = {
       configured: true,
       queueConfigured: true,
       model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       eventThreshold: 0.9,
       ignoreThreshold: 0.1,
       choiceThreshold: 0.8,
@@ -174,6 +175,7 @@ export const adminResponses = {
       configured: true,
       queueConfigured: true,
       model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       eventThreshold: 0.9,
       ignoreThreshold: 0.1,
       choiceThreshold: 0.8,
@@ -197,6 +199,7 @@ export const adminResponses = {
   }),
   saveAdminBotConfiguration: () => ({
     model: 'clef-flash',
+    extractionModel: DEFAULT_EXTRACTION_MODEL,
     thresholds: { eventThreshold: 0.9, ignoreThreshold: 0.1, choiceThreshold: 0.8 },
     fieldThresholds
   }),

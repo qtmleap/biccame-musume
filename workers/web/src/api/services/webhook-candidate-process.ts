@@ -1,3 +1,4 @@
+import { resolveExtractionModel } from '@api/services/webhook-config'
 import { detectionThresholds, runWebhookDetection } from '@api/services/webhook-detection-run'
 import { inWebhookStage, markWebhookStage } from '@api/services/webhook-failure-stage'
 import { getWebhookCandidate, storedJson, type WebhookTarget } from '@api/services/webhook-jobs'
@@ -45,7 +46,7 @@ export const processWebhookCandidate = async (
       .bind(target.id)
       .first<{ resultJson: string | null }>()
     if (stored === null) throw new Error('Webhook job disappeared')
-    const result =
+    const detection =
       stored.resultJson === null
         ? await (async () => {
             // 各送信の直前に、そこまでの送信入力を保存する。全バッチが成功するまで一部の判定だけを保存しない。
@@ -104,13 +105,15 @@ export const processWebhookCandidate = async (
                 token
               )
               .run()
-            return decision
+            return { decision, extractionModel: configuration.extractionModel }
           })()
         : (() => {
             const decision = DetectionResultSchema.safeParse(storedJson(stored.resultJson))
             if (!decision.success) throw new Error('Invalid stored AI result')
-            return decision.data
+            // 保存済みの判定には抽出モデルが無い。タイトルを付けるときだけ設定を読む。
+            return { decision: decision.data, extractionModel: undefined }
           })()
+    const result = detection.decision
     const candidate =
       result.status === 'ignored' || !result.candidate
         ? null
@@ -144,7 +147,7 @@ export const processWebhookCandidate = async (
     // 旧単一ジョブ（移行の印あり）の item は抽出した名前ではなく、旧形式で作った題か仮の名前なので渡さない（本文から読み取らせる）。
     const titled =
       candidate !== null && job.post.extractionContext?.kind !== 'event'
-        ? await inWebhookStage('title', () =>
+        ? await inWebhookStage('title', async () =>
             generateEventTitle(
               env,
               {
@@ -154,7 +157,13 @@ export const processWebhookCandidate = async (
                 body: job.post.text,
                 ...(legacy ? {} : { item })
               },
-              options.titleFetcher === undefined ? {} : { fetcher: options.titleFetcher }
+              {
+                model:
+                  detection.extractionModel === undefined
+                    ? await resolveExtractionModel(env)
+                    : detection.extractionModel,
+                ...(options.titleFetcher === undefined ? {} : { fetcher: options.titleFetcher })
+              }
             )
           )
         : null
