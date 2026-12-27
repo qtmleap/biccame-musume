@@ -22,7 +22,6 @@ export const EventPostList = () => {
   return (
     <BotSettingsLayout
       title='自動作成イベント'
-      description='Webhook受信から作成されたイベント一覧です。保留を承認して作成したイベントも含みます。'
       actions={
         <Button variant='outline' onClick={() => events.refetch()} disabled={events.isFetching}>
           <RefreshCw className={cn('size-4', events.isFetching && 'animate-spin')} />

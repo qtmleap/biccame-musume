@@ -19,7 +19,7 @@ export const WebhookRelatedEvents = ({ job }: { job: WebhookJob }) => {
             <Link
               to='/admin/events/$uuid/edit'
               params={{ uuid: event.eventId }}
-              className='text-brand underline underline-offset-4'
+              className='text-link-foreground underline underline-offset-4'
             >
               {event.title}
             </Link>

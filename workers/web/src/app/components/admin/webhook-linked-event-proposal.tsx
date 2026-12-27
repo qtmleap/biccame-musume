@@ -47,15 +47,11 @@ export const WebhookLinkedEventProposal = ({ job, canLink, isPending, onLink }: 
   return (
     <section aria-label={TITLE}>
       <h2 className='mb-2 text-lg font-semibold md:text-xl'>{TITLE}</h2>
-      <p className='mb-3 text-sm text-muted-foreground'>
-        終了または継続を知らせる投稿の連携先候補です。確率がしきい値（既定
-        90%）以上で、保留の理由が状態だけのときは自動で連携します。それ以外は、ここから連携します。
-      </p>
       <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
         <Link
           to='/admin/events/$uuid/edit'
           params={{ uuid: proposal.eventId }}
-          className='break-words text-brand underline underline-offset-4'
+          className='break-words text-link-foreground underline underline-offset-4'
         >
           {proposal.title}
         </Link>

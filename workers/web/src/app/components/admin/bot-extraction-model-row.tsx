@@ -9,23 +9,25 @@ export const CUSTOM_EXTRACTION_MODEL_VALUE = '__custom__'
 export const isPresetExtractionModel = (value: string): boolean =>
   EXTRACTION_MODEL_PRESETS.some((preset) => preset === value)
 
-const NOTE_ID = 'extraction-model-note'
 const ERROR_ID = 'extraction-model-error'
 
-/** 抽出・タイトルモデルの編集行。プリセットから選ぶか、カスタムでモデルIDを手入力する。 */
+/** 抽出・タイトルモデルの行。編集中でなければ保存済みのモデルIDを文字で表示する。編集中はプリセットから選ぶか、カスタムでモデルIDを手入力する。 */
 export const ExtractionModelRow = ({
   value,
   customMode,
   error,
+  editing,
   disabled,
   onChange
 }: {
   value: string
   customMode: boolean
   error: string | undefined
+  editing: boolean
   disabled: boolean
   onChange: (value: string, customMode: boolean) => void
 }) => {
+  if (!editing) return <BotSettingRow label='抽出・タイトルモデル'>{value}</BotSettingRow>
   // 保存済みの値がプリセット以外なら、操作していなくてもカスタムとして出す。
   const custom = customMode || !isPresetExtractionModel(value)
   return (
@@ -62,7 +64,7 @@ export const ExtractionModelRow = ({
             spellCheck={false}
             aria-label='カスタム抽出・タイトルモデルID'
             aria-invalid={error !== undefined}
-            aria-describedby={error === undefined ? NOTE_ID : `${ERROR_ID} ${NOTE_ID}`}
+            aria-describedby={error === undefined ? undefined : ERROR_ID}
             placeholder='例: claude-sonnet-5-7'
             value={value}
             disabled={disabled}
@@ -72,9 +74,6 @@ export const ExtractionModelRow = ({
           />
         )}
       </div>
-      <p id={NOTE_ID} className='mt-1 text-sm font-normal leading-relaxed text-muted-foreground'>
-        投稿からのイベント抽出とタイトル生成に使うモデルIDです。プリセット以外の新モデルも「カスタム」から指定できます。
-      </p>
       {error !== undefined && (
         <p id={ERROR_ID} role='alert' className='mt-1 text-sm font-normal text-destructive'>
           {error}

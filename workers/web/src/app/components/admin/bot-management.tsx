@@ -1,20 +1,19 @@
 import type { DiscordDeliveryResult, DiscordStatus } from '@biccame/shared/bot'
-import { questionLabel } from '@biccame/shared/event-detect/answer-view'
 import { type ClefModel, ClefModelSchema } from '@biccame/shared/event-detect/clef'
 import { Link } from '@tanstack/react-router'
 import dayjs from 'dayjs'
-import { CheckCircle2, Inbox, RefreshCw, Send, XCircle } from 'lucide-react'
-import { useState } from 'react'
+import { CheckCircle2, Inbox, Pencil, RefreshCw, Send, XCircle } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { toast } from 'sonner'
 import { BotActionConfirmation } from '@/components/admin/bot-action-confirmation'
 import { ExtractionModelRow } from '@/components/admin/bot-extraction-model-row'
 import { BotSettingRow, BotSettingsLayout } from '@/components/admin/bot-settings-layout'
-import { EVENT_THRESHOLD_ROWS, FIELD_THRESHOLD_NOTES, ThresholdRow } from '@/components/admin/bot-threshold-rows'
+import { EventThresholdRows, FieldThresholdRows } from '@/components/admin/bot-threshold-rows'
 import {
   botConfigurationForm,
-  EDITABLE_FIELD_THRESHOLD_KEYS,
-  eventThresholdInputValue,
   type FieldThresholdDrafts,
-  fieldThresholdInputValue
+  type ThresholdKey
 } from '@/components/admin/field-threshold-form'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -73,18 +72,34 @@ const SettingFlag = ({ enabled, configured = false }: { enabled: boolean; config
   )
 }
 
-const TestResult = ({ result }: { result: DiscordDeliveryResult }) => {
+/** テスト送信の結果を知らせる。通信そのものの失敗は useAdminBotTest が知らせる。 */
+const notifyTestResult = (result: DiscordDeliveryResult) => {
   if (result.status === 'sent') {
-    return <p className='text-sm'>テスト送信成功 · メッセージID: {result.messageId}</p>
+    toast.success('テスト送信に成功しました', { description: `メッセージID: ${result.messageId}` })
+    return
   }
   if (result.status === 'unknown') {
-    return (
-      <p className='text-sm text-destructive'>
-        送信結果不明です。Discordに届いている可能性があるため、自動では再送しません。
-      </p>
-    )
+    // 二重送信を避けるための注意なので、読み終えられるよう長めに出す。
+    toast.error('送信結果を確認できませんでした', {
+      description: 'Discordに届いている可能性があるため、自動では再送しません。',
+      duration: 10000
+    })
+    return
   }
-  return <p className='text-sm text-destructive'>テスト送信失敗: {result.kind}</p>
+  toast.error('テスト送信に失敗しました', { description: result.kind })
+}
+
+/** 接続確認の結果を知らせる。確認の要求そのものの失敗は useAdminBotConnection が知らせる。 */
+const notifyConnectionResult = (discord: DiscordStatus | null) => {
+  if (discord === null) {
+    toast.error('接続を確認できませんでした', { description: '設定を取得できない' })
+    return
+  }
+  if (discord.connection === 'connected') {
+    toast.success('接続を確認しました')
+    return
+  }
+  toast.error('接続を確認できませんでした', { description: CONNECTION_LABELS[discord.connection] })
 }
 
 export const BotManagement = () => {
@@ -92,9 +107,13 @@ export const BotManagement = () => {
   const test = useAdminBotTest()
   const connection = useAdminBotConnection()
   const configuration = useAdminBotConfiguration()
+  // 設定は読み取り専用で表示し、「編集」を押した間だけ入力欄を出す。
+  const [editing, setEditing] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+  const modelTrigger = useRef<HTMLButtonElement>(null)
   const [selectedModel, setSelectedModel] = useState<ClefModel | null>(null)
-  const [extractionModelDraft, setExtractionModelDraft] = useState<string | null>(null)
-  const [customExtractionModel, setCustomExtractionModel] = useState(false)
+  // customMode は、プルダウンで「カスタム（手入力）」を選んでいるか。
+  const [extractionDraft, setExtractionDraft] = useState<{ value: string; customMode: boolean } | null>(null)
   // 編集中のしきい値（%の入力文字列）。判定全体の3つと項目別の12項目。編集していない項目は保存済みの値を出す。
   const [drafts, setDrafts] = useState<FieldThresholdDrafts>({})
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -112,7 +131,7 @@ export const BotManagement = () => {
     savedModel: status.data?.webhook.model,
     selectedModel,
     savedExtractionModel: status.data?.webhook.extractionModel,
-    extractionModelDraft,
+    extractionModelDraft: extractionDraft === null ? null : extractionDraft.value,
     savedEventThresholds,
     savedThresholds,
     drafts,
@@ -129,30 +148,64 @@ export const BotManagement = () => {
 
   const sendTest = async () => {
     try {
-      await test.mutateAsync()
+      const result = await test.mutateAsync()
       setConfirmOpen(false)
+      notifyTestResult(result)
     } catch {
       // 送信失敗はmutationの通知に任せ、確認画面を維持する。
     }
   }
 
+  // 押したボタンが画面から消えるため、切り替えを反映してから次の操作先へフォーカスを移す。
+  const openEditor = () => {
+    flushSync(() => setEditing(true))
+    modelTrigger.current?.focus()
+  }
+
+  /** 編集中の入力（判定モデル・抽出モデルと全てのしきい値）を捨てて、保存済みの値の表示に戻す。 */
+  const closeEditor = () => {
+    flushSync(() => {
+      setSelectedModel(null)
+      setExtractionDraft(null)
+      setDrafts({})
+      setEditing(false)
+    })
+    editButton.current?.focus()
+  }
+
+  const save = () => {
+    // 失敗したら編集中の入力を残し、通知は mutation に任せる。成功したら status キャッシュが保存値に更新されている。
+    if (form.request !== null) configuration.mutate(form.request, { onSuccess: closeEditor })
+  }
+
+  const changeThreshold = (key: ThresholdKey, value: string) => setDrafts((current) => ({ ...current, [key]: value }))
+  const thresholdRows = {
+    drafts,
+    errors: form.errors,
+    editing,
+    disabled: configuration.isPending,
+    onChange: changeThreshold
+  }
+
   return (
     <BotSettingsLayout
       title='投稿設定・接続状態'
-      description='Discord通知とWebhook自動登録の設定を確認します。シークレットの値は表示しません。'
       actions={
         <>
           <Button
             variant='outline'
             className='border-card-border'
-            onClick={() => connection.mutate()}
+            onClick={() =>
+              connection.mutate(undefined, { onSuccess: (result) => notifyConnectionResult(result.discord) })
+            }
             disabled={status.isFetching || connection.isPending || test.isPending}
           >
             <RefreshCw className={cn('size-4', connection.isPending && 'animate-spin')} />
             接続確認
           </Button>
           <Button
-            className='bg-brand text-brand-foreground hover:bg-brand/90'
+            variant='outline'
+            className='border-card-border'
             onClick={() => setConfirmOpen(true)}
             disabled={!canTest || connection.isPending || test.isPending}
           >
@@ -169,11 +222,6 @@ export const BotManagement = () => {
           <p className='text-muted-foreground'>
             設定取得: {dayjs(status.data.fetchedAt).format('YYYY/MM/DD HH:mm:ss')}
           </p>
-        )}
-        {test.data && (
-          <div className='mt-2'>
-            <TestResult result={test.data} />
-          </div>
         )}
       </div>
       {status.data && (
@@ -238,11 +286,6 @@ export const BotManagement = () => {
                 )}
               </BotSettingRow>
             </dl>
-            <p className='mt-3 text-sm text-muted-foreground'>
-              必要な設定はDISCORD_TOKENとDISCORD_CHANNEL_IDです。OAuthのApplication ID・Client ID・Client
-              Secretは不要です。設定の形式確認では、実際の認証や接続は確認しません。
-              接続状態は前回の確認結果です。現在の状態は接続確認で更新してください。
-            </p>
             {status.data.error && <p className='mt-3 text-sm text-destructive'>{status.data.error}</p>}
           </section>
           <section>
@@ -256,13 +299,23 @@ export const BotManagement = () => {
                 {discord ? <SettingFlag enabled={discord.discordPostingEnabled} /> : '未確認'}
               </BotSettingRow>
             </dl>
-            <p className='mt-3 text-sm text-muted-foreground'>
-              X・Discord公開投稿はWebhook判定通知とは別機能です。設定の変更はWorkerの設定管理から行います。
-              この画面では本番X投稿を有効化しません。
-            </p>
           </section>
           <section>
-            <h2 className='mb-2 text-lg font-semibold md:text-xl'>Webhook 自動登録</h2>
+            <div className='mb-2 flex min-h-8 items-center justify-between gap-4'>
+              <h2 className='text-lg font-semibold md:text-xl'>Webhook 自動登録</h2>
+              {!editing && (
+                <Button
+                  ref={editButton}
+                  variant='outline'
+                  size='sm'
+                  className='border-card-border'
+                  onClick={openEditor}
+                >
+                  <Pencil className='size-4' />
+                  編集
+                </Button>
+              )}
+            </div>
             <dl>
               <BotSettingRow label='HMACシークレット'>
                 <SettingFlag enabled={status.data.webhook.configured} configured />
@@ -271,81 +324,42 @@ export const BotManagement = () => {
                 <SettingFlag enabled={status.data.webhook.queueConfigured} configured />
               </BotSettingRow>
               <BotSettingRow label='判定モデル' className='sm:items-center'>
-                <Select
-                  value={selectedModel === null ? status.data.webhook.model : selectedModel}
-                  disabled={configuration.isPending}
-                  onValueChange={(value) => {
-                    const model = ClefModelSchema.safeParse(value)
-                    if (model.success) {
-                      setSelectedModel(model.data)
-                      configuration.reset()
-                    }
-                  }}
-                >
-                  <SelectTrigger aria-label='判定モデル' className='w-40'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='clef'>clef</SelectItem>
-                    <SelectItem value='clef-flash'>clef-flash</SelectItem>
-                  </SelectContent>
-                </Select>
+                {editing ? (
+                  <Select
+                    value={selectedModel === null ? status.data.webhook.model : selectedModel}
+                    disabled={configuration.isPending}
+                    onValueChange={(value) => {
+                      const model = ClefModelSchema.safeParse(value)
+                      if (model.success) setSelectedModel(model.data)
+                    }}
+                  >
+                    <SelectTrigger ref={modelTrigger} aria-label='判定モデル' className='w-40'>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ClefModelSchema.options.map((model) => (
+                        <SelectItem key={model} value={model}>
+                          {model}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  status.data.webhook.model
+                )}
               </BotSettingRow>
               <ExtractionModelRow
-                value={extractionModelDraft === null ? status.data.webhook.extractionModel : extractionModelDraft}
-                customMode={customExtractionModel}
+                value={extractionDraft === null ? status.data.webhook.extractionModel : extractionDraft.value}
+                customMode={extractionDraft?.customMode === true}
                 error={form.extractionModelError}
+                editing={editing}
                 disabled={configuration.isPending}
-                onChange={(value, customMode) => {
-                  setExtractionModelDraft(value)
-                  setCustomExtractionModel(customMode)
-                  configuration.reset()
-                }}
+                onChange={(value, customMode) => setExtractionDraft({ value, customMode })}
               />
-              {EVENT_THRESHOLD_ROWS.map(({ key, label, note }) => (
-                <ThresholdRow
-                  key={key}
-                  thresholdKey={key}
-                  label={label}
-                  ariaLabel={`${label}（%）`}
-                  value={
-                    savedEventThresholds === undefined
-                      ? ''
-                      : eventThresholdInputValue(savedEventThresholds, drafts, key)
-                  }
-                  error={form.errors[key]}
-                  note={note}
-                  disabled={configuration.isPending}
-                  onChange={(value) => {
-                    setDrafts((current) => ({ ...current, [key]: value }))
-                    configuration.reset()
-                  }}
-                />
-              ))}
+              {savedEventThresholds && <EventThresholdRows saved={savedEventThresholds} {...thresholdRows} />}
             </dl>
             <h3 className='mt-6 mb-1 text-base font-semibold md:text-lg'>項目別の選択閾値</h3>
-            <dl>
-              {EDITABLE_FIELD_THRESHOLD_KEYS.map((key) => (
-                <ThresholdRow
-                  key={key}
-                  thresholdKey={key}
-                  label={questionLabel(key)}
-                  ariaLabel={`${questionLabel(key)}の閾値（%）`}
-                  value={savedThresholds === undefined ? '' : fieldThresholdInputValue(savedThresholds, drafts, key)}
-                  error={form.errors[key]}
-                  note={FIELD_THRESHOLD_NOTES[key]}
-                  disabled={configuration.isPending}
-                  onChange={(value) => {
-                    setDrafts((current) => ({ ...current, [key]: value }))
-                    configuration.reset()
-                  }}
-                />
-              ))}
-            </dl>
-            <p className='mt-3 text-sm leading-relaxed text-muted-foreground'>
-              判定スコアは正解率を保証しません。必須情報が不足する投稿は、スコアが高くても保留になります。
-              しきい値を変えても、過去の判定結果は変わりません。反映するには「再実行」を実行してください。
-            </p>
+            <dl>{savedThresholds && <FieldThresholdRows saved={savedThresholds} {...thresholdRows} />}</dl>
             <Button variant='outline' asChild className='mt-4 border-card-border'>
               <Link to='/admin/webhooks'>
                 <Inbox className='size-4' />
@@ -355,26 +369,21 @@ export const BotManagement = () => {
           </section>
         </div>
       )}
-      <footer className='mt-8 flex justify-end border-t pt-4'>
-        <Button
-          className='bg-brand text-brand-foreground hover:bg-brand/90'
-          disabled={!form.canSave}
-          onClick={() => {
-            if (form.request !== null) {
-              // 保存後は status キャッシュが保存値に更新されるので、編集中の入力（抽出モデルとしきい値）は捨てて保存済みの値を出す。
-              configuration.mutate(form.request, {
-                onSuccess: () => {
-                  setDrafts({})
-                  setExtractionModelDraft(null)
-                  setCustomExtractionModel(false)
-                }
-              })
-            }
-          }}
-        >
-          {configuration.isPending ? '保存中' : '保存'}
-        </Button>
-      </footer>
+      {editing && (
+        <footer className='mt-8 flex justify-end gap-2 border-t border-separator pt-4'>
+          <Button
+            variant='outline'
+            className='border-card-border'
+            onClick={closeEditor}
+            disabled={configuration.isPending}
+          >
+            キャンセル
+          </Button>
+          <Button className='bg-brand text-brand-foreground hover:bg-brand/90' disabled={!form.canSave} onClick={save}>
+            {configuration.isPending ? '保存中' : '保存'}
+          </Button>
+        </footer>
+      )}
       <BotActionConfirmation
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

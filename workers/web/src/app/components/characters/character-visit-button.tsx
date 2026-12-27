@@ -60,14 +60,15 @@ export const CharacterVisitButton = ({ storeKey, storeName, hasStore = true }: C
   const button = (
     <Button
       size='sm'
-      variant='outline'
+      // outline は index.css のルールが背景と文字色を上書きするため、訪問済みの配色には使わない
+      variant={visited ? 'default' : 'outline'}
       aria-pressed={visited}
       aria-label={visited ? '訪問済み（解除不可）' : '訪問済みにする'}
       disabled={visited || isAddVisitedStorePending}
       className={cn(
         'h-8 w-8 p-0 rounded-full',
         visited
-          ? 'border-brand/60 bg-brand/10 text-brand disabled:opacity-100 disabled:cursor-not-allowed hover:bg-brand/10 hover:text-brand'
+          ? 'border border-brand/60 bg-brand/10 text-brand disabled:opacity-100 disabled:cursor-not-allowed hover:bg-brand/10 hover:text-brand'
           : 'border-muted-foreground/30 text-muted-foreground hover:bg-brand/10 hover:text-brand hover:border-brand/40'
       )}
     >

@@ -1,8 +1,19 @@
+import { questionLabel } from '@biccame/shared/event-detect/answer-view'
+import type { FieldThresholds } from '@biccame/shared/event-detect/detection'
+import type { EventThresholds } from '@biccame/shared/schemas/admin-bot.dto'
 import { BotSettingRow } from '@/components/admin/bot-settings-layout'
-import type { EventThresholdKey, ThresholdKey } from '@/components/admin/field-threshold-form'
+import {
+  EDITABLE_FIELD_THRESHOLD_KEYS,
+  type EventThresholdKey,
+  eventThresholdInputValue,
+  type FieldThresholdDrafts,
+  type FieldThresholdErrors,
+  fieldThresholdInputValue,
+  type ThresholdKey
+} from '@/components/admin/field-threshold-form'
 import { Input } from '@/components/ui/input'
 
-/** しきい値の編集行。%で入力し、不正なときは行ごとにエラーを出す。note は入力欄の下に出す補足。 */
+/** しきい値の行。編集中でなければ保存済みの値を%で表示する。編集中は%で入力し、不正なときは行ごとにエラーを出す。note は入力欄の下に出す補足。 */
 export const ThresholdRow = ({
   thresholdKey,
   label,
@@ -10,6 +21,7 @@ export const ThresholdRow = ({
   value,
   error,
   note,
+  editing,
   disabled,
   onChange
 }: {
@@ -19,9 +31,17 @@ export const ThresholdRow = ({
   value: string
   error: string | undefined
   note?: string
+  editing: boolean
   disabled: boolean
   onChange: (value: string) => void
 }) => {
+  if (!editing) {
+    return (
+      <BotSettingRow label={label} className='py-2'>
+        <span className='tabular-nums'>{value}%</span>
+      </BotSettingRow>
+    )
+  }
   const errorId = `field-threshold-${thresholdKey}-error`
   const noteId = `field-threshold-${thresholdKey}-note`
   const describedBy = [error === undefined ? null : errorId, note === undefined ? null : noteId].filter(
@@ -68,10 +88,10 @@ export const ThresholdRow = ({
  * 確認の行は「はい」の確率がこの値以上なら確定。他の項目は補足なし。
  */
 export const FIELD_THRESHOLD_NOTES: Partial<Record<ThresholdKey, string>> = {
-  store: 'この確率以上なら確認を省いて確定。未満なら「確認」の質問で決めます。',
-  store_confirm: '「はい」の確率がこの値以上なら確定します。',
-  character: 'この確率以上なら確認を省いて確定。未満なら「確認」の質問で決めます。',
-  character_confirm: '「はい」の確率がこの値以上なら確定します。'
+  store: 'この確率以上なら確認を省いて確定',
+  store_confirm: '「はい」の確率がこの値以上なら確定',
+  character: 'この確率以上なら確認を省いて確定',
+  character_confirm: '「はい」の確率がこの値以上なら確定'
 }
 
 export const EVENT_THRESHOLD_ROWS: readonly { key: EventThresholdKey; label: string; note?: string }[] = [
@@ -80,7 +100,64 @@ export const EVENT_THRESHOLD_ROWS: readonly { key: EventThresholdKey; label: str
     key: 'choiceThreshold',
     label: '必須項目の選択閾値',
     // 判定は項目別の有効値（保存値、無ければこの値から決めた既定値）で行う。
-    note: '項目別の閾値を保存済みの場合、各項目は項目別の値が優先されます。ここは項目別の閾値が未保存のときの既定値に使われます。'
+    note: '項目別の閾値が未保存のときの既定値'
   },
   { key: 'ignoreThreshold', label: '対象外判定の閾値' }
 ]
+
+type ThresholdRowsProps<Saved> = {
+  saved: Saved
+  drafts: FieldThresholdDrafts
+  errors: FieldThresholdErrors
+  editing: boolean
+  disabled: boolean
+  onChange: (key: ThresholdKey, value: string) => void
+}
+
+/** 判定全体の3つのしきい値の行。 */
+export const EventThresholdRows = ({
+  saved,
+  drafts,
+  errors,
+  editing,
+  disabled,
+  onChange
+}: ThresholdRowsProps<EventThresholds>) =>
+  EVENT_THRESHOLD_ROWS.map(({ key, label, note }) => (
+    <ThresholdRow
+      key={key}
+      thresholdKey={key}
+      label={label}
+      ariaLabel={`${label}（%）`}
+      value={eventThresholdInputValue(saved, drafts, key)}
+      error={errors[key]}
+      note={note}
+      editing={editing}
+      disabled={disabled}
+      onChange={(value) => onChange(key, value)}
+    />
+  ))
+
+/** 項目別の12項目のしきい値の行。回答表の質問と同じ順に並べる。 */
+export const FieldThresholdRows = ({
+  saved,
+  drafts,
+  errors,
+  editing,
+  disabled,
+  onChange
+}: ThresholdRowsProps<FieldThresholds>) =>
+  EDITABLE_FIELD_THRESHOLD_KEYS.map((key) => (
+    <ThresholdRow
+      key={key}
+      thresholdKey={key}
+      label={questionLabel(key)}
+      ariaLabel={`${questionLabel(key)}の閾値（%）`}
+      value={fieldThresholdInputValue(saved, drafts, key)}
+      error={errors[key]}
+      note={FIELD_THRESHOLD_NOTES[key]}
+      editing={editing}
+      disabled={disabled}
+      onChange={(value) => onChange(key, value)}
+    />
+  ))

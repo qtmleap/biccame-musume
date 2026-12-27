@@ -22,7 +22,7 @@
   --muted-foreground: var(--color-zinc-600);
   --accent: var(--color-zinc-100);
   --accent-foreground: var(--color-zinc-900);
-  --destructive: var(--color-red-600);
+  --destructive: var(--color-red-700);
   --border: var(--color-zinc-200);
   --input: var(--color-zinc-200);
   --ring: var(--color-zinc-400);
@@ -67,7 +67,7 @@
   --status-ended: var(--color-zinc-200);
   --status-ended-foreground: var(--color-zinc-700);
 
-  /* Timetable: pale bands and dark text in both themes. */
+  /* Timetable: pale bands and dark text. */
   --gantt-limited-card: #e9d5ff;
   --gantt-regular-card: #bfdbfe;
   --gantt-ackey: #fde68a;
@@ -114,9 +114,13 @@
   --rank-mythic: var(--color-fuchsia-700);
   --rank-mythic-foreground: var(--color-zinc-50);
 
+  /* Epic badge (medal and rarity label) */
+  --badge-epic: var(--color-rose-700);
+  --badge-epic-foreground: var(--color-zinc-50);
+
   /* Calendar markers */
-  --calendar-sunday: var(--color-rose-500);
-  --calendar-saturday: var(--color-blue-500);
+  --calendar-sunday: var(--color-rose-700);
+  --calendar-saturday: var(--color-blue-700);
   --calendar-today: var(--color-rose-100);
   --calendar-today-border: var(--color-rose-300);
 

@@ -40,14 +40,10 @@ const renderProposal = async (job: WebhookJob) => {
 describe('連携先の提案（単独のコンポーネント）', () => {
   const job: WebhookJob = { ...makeJob(), status: 'held', candidate: null }
 
-  test('提案があれば、見出し・説明・タイトルの編集ページへのリンク・確率を一度だけ描画する', async () => {
+  test('提案があれば、見出し・タイトルの編集ページへのリンク・確率を一度だけ描画する', async () => {
     const markup = await renderProposal({ ...job, discovery: proposed })
     expect(headings(markup).filter((heading) => heading === TITLE)).toHaveLength(1)
     expect(markup).toContain(`aria-label="${TITLE}"`)
-    expect(markup).toContain(
-      '終了または継続を知らせる投稿の連携先候補です。確率がしきい値（既定 90%）以上で、保留の理由が状態だけのときは自動で連携します。それ以外は、ここから連携します。'
-    )
-    expect(markup).toContain('継続')
     expect(markup).toContain('提案された配布イベント')
     expect(markup).toContain(EDIT_HREF)
     expect(markup).toContain('81.2%')
@@ -58,7 +54,6 @@ describe('連携先の提案（単独のコンポーネント）', () => {
   test('継続（update）と判定された投稿の提案も、同じ節として描画する', async () => {
     const markup = await renderProposal({ ...job, discovery: { ...proposed, action: 'update' } })
     expect(headings(markup).filter((heading) => heading === TITLE)).toHaveLength(1)
-    expect(markup).toContain('終了または継続を知らせる投稿の連携先候補です')
     expect(markup).toContain(EDIT_HREF)
   })
 

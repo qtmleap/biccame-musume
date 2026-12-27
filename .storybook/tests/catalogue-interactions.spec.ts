@@ -198,6 +198,7 @@ test('interaction: production map markers update the synthetic camera without re
 
 test('interaction: Bot model save changes model and does not immediately reread stale KV', async ({ page }) => {
   await open(page, 'pages-admin-bot-and-webhooks--bot-settings', 1280)
+  await page.getByRole('button', { name: '編集', exact: true }).click()
   const model = page.getByRole('combobox', { name: '判定モデル', exact: true })
   const save = page.getByRole('button', { name: '保存', exact: true })
   await expect(model).toContainText('clef')
@@ -229,9 +230,8 @@ test('interaction: Bot model save changes model and does not immediately reread 
   const successToast = page.locator('[data-sonner-toast]').filter({ hasText: '保存しました' })
   await expect(successToast).toHaveCount(1)
   await expect(successToast).toBeVisible()
-  await expect(save).toBeDisabled()
   await expect(page.getByText('保存しました。', { exact: true })).toHaveCount(0)
-  await expect(model).toContainText('clef-flash')
+  await expect(page.getByRole('button', { name: '編集', exact: true })).toBeVisible()
   expect(
     await page.evaluate(
       () =>
@@ -245,6 +245,8 @@ test('interaction: Bot model save changes model and does not immediately reread 
         Reflect.get(window, '__storybookFixture').calls.filter((call: string) => call === 'getAdminBotStatus').length
     )
   ).toBe(reads)
+  await page.getByRole('button', { name: '編集', exact: true }).click()
+  await expect(model).toContainText('clef-flash')
   await model.click()
   await page.getByRole('option', { name: 'clef', exact: true }).click()
   await page.evaluate(() => {

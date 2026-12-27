@@ -23,7 +23,7 @@ const buttonClasses = async (path: string): Promise<string[]> => {
 
 describe('管理画面の黒背景防止', () => {
   test.each([
-    ['workers/web/src/app/components/admin/bot-management.tsx', 2],
+    ['workers/web/src/app/components/admin/bot-management.tsx', 1],
     ['workers/web/src/app/components/admin/webhook-job-detail.tsx', 1],
     ['workers/web/src/app/components/admin/webhook-event-link-dialog.tsx', 1],
     ['workers/web/src/app/components/admin/webhook-event-link-confirm.tsx', 1],

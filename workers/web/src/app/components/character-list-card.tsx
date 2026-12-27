@@ -78,7 +78,7 @@ export const CharacterListCard = ({ character, index = 0, rotation }: CharacterL
                 alt={character.character?.name || ''}
                 className='mix-blend-multiply scale-150 translate-y-[20%]'
               />
-              <AvatarFallback className='bg-brand/10 text-brand'>
+              <AvatarFallback className='bg-muted text-muted-foreground'>
                 {character.character?.name?.[0] || '?'}
               </AvatarFallback>
             </Avatar>

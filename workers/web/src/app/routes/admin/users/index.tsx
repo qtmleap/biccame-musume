@@ -39,13 +39,15 @@ const UserCard = ({ user, index }: { user: AdminUser; index: number }) => {
           )}
           <div className='mb-2 flex items-start gap-3'>
             <Avatar className='size-10 shrink-0'>
-              <AvatarImage src={user.thumbnailURL ?? undefined} alt={user.displayName ?? 'user'} />
-              <AvatarFallback className='text-sm bg-brand/10 text-brand'>
-                {user.displayName?.charAt(0) ?? 'U'}
+              <AvatarImage src={user.thumbnailURL === null ? undefined : user.thumbnailURL} alt='' />
+              <AvatarFallback className='bg-muted text-sm text-muted-foreground'>
+                {user.displayName === null ? 'U' : user.displayName.charAt(0)}
               </AvatarFallback>
             </Avatar>
             <div className='flex-1 min-w-0'>
-              <h3 className='text-base font-semibold text-foreground line-clamp-1'>{user.displayName ?? '(未設定)'}</h3>
+              <h3 className='text-base font-semibold text-foreground line-clamp-1'>
+                {user.displayName === null ? '(未設定)' : user.displayName}
+              </h3>
             </div>
           </div>
           <div className='mt-auto pt-2 flex items-center gap-1 text-xs text-muted-foreground font-numeric tabular-nums'>
@@ -87,7 +89,6 @@ const UsersContent = () => {
             <h1 className='text-2xl font-bold text-foreground'>ユーザー管理</h1>
             <span className='text-sm text-muted-foreground tabular-nums'>{users.length} 人</span>
           </div>
-          <p className='mt-2 text-sm text-muted-foreground md:text-base'>登録ユーザーの一覧確認。</p>
         </div>
 
         {users.length === 0 ? (

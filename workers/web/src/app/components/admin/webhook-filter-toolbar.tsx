@@ -30,6 +30,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 const RANGE_LABELS = { '1h': '直近1時間', '24h': '直近24時間' } as const satisfies Record<WebhookJobRange, string>
 const ALL_LABEL = 'すべて'
+// 狭い画面は 2 列なのでラベルを選択欄の上に積み、sm 以上は横に並べる。
+const FILTER_ITEM = 'grid min-w-0 gap-1 sm:flex sm:items-center sm:gap-2'
 
 /** ビッカメ娘・期間・判定・ステータスの絞り込み。変更はすべて changeFilter 経由で、ページ位置を1ページ目へ戻す。 */
 export const WebhookFilterToolbar = ({
@@ -41,8 +43,11 @@ export const WebhookFilterToolbar = ({
   filter: WebhookFilter
   changeFilter: (update: (filter: WebhookFilter) => WebhookFilter) => void
 }) => (
-  <fieldset aria-label='絞り込み' className='mb-4 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 border-0 p-0'>
-    <div className='flex items-center gap-2'>
+  <fieldset
+    aria-label='絞り込み'
+    className='mb-4 grid min-w-0 grid-cols-2 gap-2.5 border-0 p-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-3'
+  >
+    <div className={FILTER_ITEM}>
       <span className='text-sm text-muted-foreground'>ビッカメ娘</span>
       <Select
         value={filter.screenName === null ? 'all' : filter.screenName}
@@ -53,7 +58,7 @@ export const WebhookFilterToolbar = ({
           )
         }}
       >
-        <SelectTrigger aria-label='ビッカメ娘' size='sm' className='w-44'>
+        <SelectTrigger aria-label='ビッカメ娘' size='sm' className='w-full sm:w-44'>
           <SelectValue>
             {filter.screenName === null ? ALL_LABEL : webhookAccountLabel(filter.screenName, characters)}
           </SelectValue>
@@ -72,7 +77,7 @@ export const WebhookFilterToolbar = ({
         </SelectContent>
       </Select>
     </div>
-    <div className='flex items-center gap-2'>
+    <div className={FILTER_ITEM}>
       <span className='text-sm text-muted-foreground' title='現在のキーワードルールによる判定'>
         判定
       </span>
@@ -83,7 +88,7 @@ export const WebhookFilterToolbar = ({
           changeFilter((previous) => setWebhookVerdict(previous, verdict.success ? verdict.data : null))
         }}
       >
-        <SelectTrigger aria-label='判定' size='sm' className='w-32'>
+        <SelectTrigger aria-label='判定' size='sm' className='w-full sm:w-32'>
           <SelectValue>{filter.verdict === null ? ALL_LABEL : webhookKeywordVerdictLabel(filter.verdict)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -96,7 +101,7 @@ export const WebhookFilterToolbar = ({
         </SelectContent>
       </Select>
     </div>
-    <div className='flex items-center gap-2'>
+    <div className={FILTER_ITEM}>
       <span className='text-sm text-muted-foreground'>期間</span>
       <Select
         value={filter.range === null ? 'all' : filter.range}
@@ -105,7 +110,7 @@ export const WebhookFilterToolbar = ({
           changeFilter((previous) => setWebhookRange(previous, range.success ? range.data : null))
         }}
       >
-        <SelectTrigger aria-label='期間' size='sm' className='w-36'>
+        <SelectTrigger aria-label='期間' size='sm' className='w-full sm:w-36'>
           <SelectValue>{filter.range === null ? ALL_LABEL : RANGE_LABELS[filter.range]}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -118,7 +123,7 @@ export const WebhookFilterToolbar = ({
         </SelectContent>
       </Select>
     </div>
-    <div className='flex items-center gap-2'>
+    <div className={FILTER_ITEM}>
       <span className='text-sm text-muted-foreground'>検出結果</span>
       <Select
         value={filter.discovery === null ? 'all' : filter.discovery}
@@ -127,7 +132,7 @@ export const WebhookFilterToolbar = ({
           changeFilter((previous) => setWebhookDiscovery(previous, discovery.success ? discovery.data : null))
         }}
       >
-        <SelectTrigger aria-label='検出結果' size='sm' className='w-44'>
+        <SelectTrigger aria-label='検出結果' size='sm' className='w-full sm:w-44'>
           <SelectValue>
             {filter.discovery === null ? ALL_LABEL : webhookDiscoveryFilterLabel(filter.discovery)}
           </SelectValue>
@@ -142,7 +147,7 @@ export const WebhookFilterToolbar = ({
         </SelectContent>
       </Select>
     </div>
-    <div className='flex items-center gap-2'>
+    <div className={FILTER_ITEM}>
       <span className='text-sm text-muted-foreground'>ステータス</span>
       <Select
         value={filter.postStatus === null ? 'all' : filter.postStatus}
@@ -151,7 +156,7 @@ export const WebhookFilterToolbar = ({
           changeFilter((previous) => setWebhookPostStatus(previous, postStatus.success ? postStatus.data : null))
         }}
       >
-        <SelectTrigger aria-label='ステータス' size='sm' className='w-32'>
+        <SelectTrigger aria-label='ステータス' size='sm' className='w-full sm:w-32'>
           <SelectValue>
             {filter.postStatus === null ? ALL_LABEL : webhookPostStatusFilterLabel(filter.postStatus)}
           </SelectValue>
@@ -169,7 +174,7 @@ export const WebhookFilterToolbar = ({
     <Button
       variant='outline'
       size='sm'
-      className='border-card-border'
+      className='w-full self-end border-card-border sm:w-auto sm:self-auto'
       onClick={() => changeFilter(() => NO_WEBHOOK_FILTER)}
       disabled={!hasWebhookFilterConditions(filter)}
     >
