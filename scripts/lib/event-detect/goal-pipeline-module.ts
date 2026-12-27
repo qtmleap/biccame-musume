@@ -42,7 +42,8 @@ const functions = z.object({
     (
       env: { ANTHROPIC_BASE_URL: string; ANTHROPIC_AUTH_TOKEN: string },
       post: DetectPost,
-      fetcher: GoalFetcher
+      fetcher: GoalFetcher,
+      model?: string
     ) => Promise<unknown>
   >((value) => typeof value === 'function'),
   extractionCandidateInputs: z

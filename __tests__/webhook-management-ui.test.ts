@@ -287,8 +287,8 @@ describe('Webhook管理画面の判定・通知表示', () => {
     const preview = cardField(markup, 'post-text')
     expect(preview).toContain(`title="${longText}"`)
     expect(preview).toContain('>…本日よりあべのたん限定')
-    expect(preview).toContain('<mark class="bg-transparent font-bold text-destructive">名刺</mark>')
-    expect(preview).toContain('<mark class="bg-transparent font-bold text-destructive">配布</mark>')
+    expect(preview).toContain('<mark class="bg-transparent font-semibold text-link-foreground">名刺</mark>')
+    expect(preview).toContain('<mark class="bg-transparent font-semibold text-link-foreground">配布</mark>')
 
     const mismatch = await renderList([
       {

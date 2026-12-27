@@ -34,9 +34,8 @@ type EventCardProps = {
  * 詳細リンク + (認証時は) コピー / 編集 / 削除ボタン群を持つ。
  */
 export const EventCard = ({ event, index, onDelete, isAuthenticated }: EventCardProps) => {
-  const now = dayjs()
-  const end = event.endDate ? dayjs(event.endDate) : null
-  const isEnded = event.endedAt != null || (end && now.isAfter(end))
+  // 終了バッジと見た目がずれないよう、バッジと同じ status で判定する。
+  const isEnded = event.status === 'ended'
   const tape = STICKER_TAPES[index % STICKER_TAPES.length]
 
   return (
@@ -49,12 +48,22 @@ export const EventCard = ({ event, index, onDelete, isAuthenticated }: EventCard
       >
         <div
           className={cn(
-            'relative border-card rounded-xl p-3 bg-card flex flex-col h-full border border-zinc-200 dark:border-card-border',
-            isEnded && 'opacity-50 grayscale'
+            'relative border-card rounded-xl p-3 flex flex-col h-full border border-zinc-200 dark:border-card-border',
+            // 終了は面とテープの色だけで示す。カード全体を薄くすると、文字のコントラストが落ち、操作ボタンも無効に見える。
+            isEnded ? 'bg-[color-mix(in_oklab,var(--card),var(--muted))]' : 'bg-card'
           )}
         >
           {tape && (
-            <div aria-hidden className={cn('absolute rounded-sm', tape.position, tape.size, tape.color, tape.angle)} />
+            <div
+              aria-hidden
+              className={cn(
+                'absolute rounded-sm',
+                tape.position,
+                tape.size,
+                isEnded ? 'bg-zinc-300/80 dark:bg-zinc-600/80' : tape.color,
+                tape.angle
+              )}
+            />
           )}
           <div className='mb-2 flex items-start justify-between gap-3'>
             <div className='flex-1 min-w-0'>
@@ -96,52 +105,57 @@ export const EventCard = ({ event, index, onDelete, isAuthenticated }: EventCard
             </div>
           </div>
 
-          {/* アクション */}
-          <div className='flex items-center justify-between mt-auto'>
-            <div className='flex items-center gap-1'>
-              <Link to='/events/$uuid' params={{ uuid: event.uuid }}>
-                <Button size='sm' variant='outline' className='border-card-border'>
-                  <ExternalLink className='mr-1 size-3' />
+          {/* アクション。カード幅が 4 個を 1 行に収められないとき（320〜390px や 3 列表示）は 2 列に折り返す。 */}
+          <div className='@container mt-auto'>
+            <div className={cn('gap-2', isAuthenticated ? 'grid grid-cols-2 @xs:flex' : 'flex')}>
+              <Button size='sm' variant='outline' className='border-card-border @xs:mr-auto' asChild>
+                <Link to='/events/$uuid' params={{ uuid: event.uuid }}>
+                  <ExternalLink className='size-3' />
                   詳細
-                </Button>
-              </Link>
+                </Link>
+              </Button>
+              {isAuthenticated && (
+                <>
+                  <Button size='sm' variant='outline' className='border-card-border' asChild>
+                    <Link to='/admin/events/new' search={{ from: event.uuid }} aria-label='コピーして新規作成'>
+                      <Copy className='size-3' />
+                      コピー
+                    </Link>
+                  </Button>
+                  <Button size='sm' variant='outline' className='border-card-border' asChild>
+                    <Link to='/admin/events/$uuid/edit' params={{ uuid: event.uuid }}>
+                      <Pencil className='size-3' />
+                      編集
+                    </Link>
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        // outline の共通ルール（index.css）が文字色を上書きするため、赤は important で指定する。塗りの赤は確認ダイアログだけに使う。
+                        className='border-card-border text-link-foreground! hover:bg-destructive/10!'
+                      >
+                        <Trash2 className='size-3' />
+                        削除
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>イベントを削除しますか？</AlertDialogTitle>
+                        <AlertDialogDescription>この操作は取り消せません。</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>キャンセル</AlertDialogCancel>
+                        <AlertDialogAction variant='destructive' onClick={() => onDelete(event.uuid)}>
+                          削除する
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </>
+              )}
             </div>
-            {isAuthenticated && (
-              <div className='flex items-center gap-2'>
-                <Link to='/admin/events/new' search={{ from: event.uuid }} aria-label='コピーして新規作成'>
-                  <Button size='sm' variant='outline' className='border-card-border'>
-                    <Copy className='mr-1 size-3' />
-                    コピー
-                  </Button>
-                </Link>
-                <Link to='/admin/events/$uuid/edit' params={{ uuid: event.uuid }}>
-                  <Button size='sm' variant='outline' className='border-card-border'>
-                    <Pencil className='mr-1 size-3' />
-                    編集
-                  </Button>
-                </Link>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button size='sm' variant='destructive'>
-                      <Trash2 className='mr-1 size-3' />
-                      削除
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>イベントを削除しますか？</AlertDialogTitle>
-                      <AlertDialogDescription>この操作は取り消せません。</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>キャンセル</AlertDialogCancel>
-                      <AlertDialogAction variant='destructive' onClick={() => onDelete(event.uuid)}>
-                        削除する
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            )}
           </div>
         </div>
       </motion.div>

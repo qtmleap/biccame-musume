@@ -58,6 +58,7 @@
   /* Brand */
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-link-foreground: var(--link-foreground);
 
   /* Status badges */
   --color-status-upcoming: var(--status-upcoming);
@@ -106,6 +107,10 @@
   --color-rank-mythic-from: var(--rank-mythic-from);
   --color-rank-mythic-via: var(--rank-mythic-via);
   --color-rank-mythic-to: var(--rank-mythic-to);
+
+  /* Epic badge */
+  --color-badge-epic: var(--badge-epic);
+  --color-badge-epic-foreground: var(--badge-epic-foreground);
 
   /* Calendar markers */
   --color-calendar-sunday: var(--calendar-sunday);

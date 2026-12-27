@@ -43,8 +43,8 @@
   /* Text links on page/card surfaces; preserve the corporate brand fill. */
   --link-foreground: var(--color-red-400);
 
-  /* Brand (corporate red) */
-  --brand: var(--color-red-500);
+  /* Brand (corporate red — red-600 keeps >=4.5:1 AA contrast with zinc-50) */
+  --brand: var(--color-red-600);
   --brand-foreground: var(--color-zinc-50);
 
   /* Card border (distinguish from page bg) */
@@ -64,14 +64,14 @@
   --status-ended: var(--color-zinc-800);
   --status-ended-foreground: var(--color-zinc-400);
 
-  /* Timetable: pale bands and dark text in both themes. */
-  --gantt-limited-card: #e9d5ff;
-  --gantt-regular-card: #bfdbfe;
-  --gantt-ackey: #fde68a;
-  --gantt-acsta: var(--color-teal-200);
-  --gantt-other: #fecdd3;
-  --gantt-ended: #e4e4e7;
-  --gantt-foreground: #18181b;
+  /* Timetable: deep bands and light text (gantt-row.tsx adds a brighter edge). */
+  --gantt-limited-card: var(--color-purple-900);
+  --gantt-regular-card: var(--color-blue-900);
+  --gantt-ackey: var(--color-amber-900);
+  --gantt-acsta: var(--color-teal-900);
+  --gantt-other: var(--color-pink-900);
+  --gantt-ended: var(--color-zinc-800);
+  --gantt-foreground: var(--color-zinc-50);
 
   /* Category badges (event type) */
   --category-limited-card: var(--color-purple-900);
@@ -97,19 +97,23 @@
   --status-completed-foreground: var(--color-purple-200);
 
   /* Rank medals */
-  --rank-gold: var(--color-yellow-500);
-  --rank-gold-foreground: var(--color-yellow-50);
-  --rank-silver: var(--color-zinc-400);
+  --rank-gold: var(--color-amber-700);
+  --rank-gold-foreground: var(--color-zinc-50);
+  --rank-silver: var(--color-zinc-600);
   --rank-silver-foreground: var(--color-zinc-50);
-  --rank-bronze: var(--color-amber-700);
+  --rank-bronze: var(--color-amber-800);
   --rank-bronze-foreground: var(--color-zinc-50);
-  --rank-default: var(--color-blue-600);
+  --rank-default: var(--color-blue-700);
   --rank-default-foreground: var(--color-zinc-50);
-  --rank-mythic-from: var(--color-fuchsia-400);
-  --rank-mythic-via: var(--color-violet-400);
-  --rank-mythic-to: var(--color-cyan-300);
-  --rank-mythic: var(--color-fuchsia-400);
+  --rank-mythic-from: var(--color-fuchsia-700);
+  --rank-mythic-via: var(--color-violet-700);
+  --rank-mythic-to: var(--color-cyan-700);
+  --rank-mythic: var(--color-fuchsia-700);
   --rank-mythic-foreground: var(--color-zinc-50);
+
+  /* Epic badge (medal and rarity label) */
+  --badge-epic: var(--color-rose-400);
+  --badge-epic-foreground: var(--color-rose-950);
 
   /* Calendar markers */
   --calendar-sunday: var(--color-rose-400);
@@ -153,7 +157,7 @@
 
   /* Favorite (推し) */
   --favorite: var(--color-rose-400);
-  --favorite-foreground: var(--color-zinc-50);
+  --favorite-foreground: var(--color-rose-950);
 
   /* Vote count (落ち着いた muted トーン) */
   --vote-count: var(--color-zinc-800);
@@ -174,7 +178,7 @@
   --social-x: var(--color-zinc-800);
   --social-x-foreground: var(--color-zinc-50);
 
-  /* Celebrate gradient (birthday hero) */
-  --celebrate-from: var(--color-pink-400);
-  --celebrate-to: var(--color-purple-400);
+  /* Celebrate gradient (birthday hero — >=4.5:1 AA contrast with white text) */
+  --celebrate-from: var(--color-pink-700);
+  --celebrate-to: var(--color-purple-700);
 }

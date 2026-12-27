@@ -11,6 +11,11 @@ import {
 } from '@api/services/event-service-payload'
 import type { Bindings } from '@api/types/bindings'
 import type { EventDetail, EventRequest } from '@biccame/shared/schemas/event.dto'
+import { HTTPException } from 'hono/http-exception'
+
+/** 更新・削除の対象行が存在しないときの Prisma エラー (P2025) かどうか。 */
+export const isPrismaNotFoundError = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025'
 
 /**
  * 新規イベントを作成
@@ -79,26 +84,30 @@ export const updateEvent = async (env: Bindings, data: EventRequest): Promise<Ev
   if (usesAtomicEventSave(env, data)) return (await saveAtomicManualEvent(env, data, 'updated')).event
   const prisma = getPrisma(env)
 
-  const event = await prisma.event.update({
-    where: { id: data.uuid },
-    data: {
-      category: data.category,
-      title: data.title,
-      limitedQuantity: data.limitedQuantity,
-      ...toEventDates(data),
-      isVerified: data.isVerified,
-      isPreliminary: data.isPreliminary,
-      groupId: data.groupId ?? null,
-      characterId: null,
-      characters: { deleteMany: {}, create: toCharactersCreate(data) },
-      conditions: { deleteMany: {}, create: toConditionsCreate(data, true) },
-      referenceUrls: { deleteMany: {}, create: toReferenceUrlsCreate(data, true) },
-      stores: { deleteMany: {}, create: toStoresCreate(data) }
-    },
-    select: EVENT_DETAIL_SELECT
-  })
-
-  return transformDetail(event)
+  try {
+    const event = await prisma.event.update({
+      where: { id: data.uuid },
+      data: {
+        category: data.category,
+        title: data.title,
+        limitedQuantity: data.limitedQuantity,
+        ...toEventDates(data),
+        isVerified: data.isVerified,
+        isPreliminary: data.isPreliminary,
+        groupId: data.groupId ?? null,
+        characterId: null,
+        characters: { deleteMany: {}, create: toCharactersCreate(data) },
+        conditions: { deleteMany: {}, create: toConditionsCreate(data, true) },
+        referenceUrls: { deleteMany: {}, create: toReferenceUrlsCreate(data, true) },
+        stores: { deleteMany: {}, create: toStoresCreate(data) }
+      },
+      select: EVENT_DETAIL_SELECT
+    })
+    return transformDetail(event)
+  } catch (error) {
+    if (isPrismaNotFoundError(error)) throw new HTTPException(404, { message: 'Event not found' })
+    throw error
+  }
 }
 
 /**
@@ -110,6 +119,11 @@ export const updateEvent = async (env: Bindings, data: EventRequest): Promise<Ev
  */
 export const deleteEvent = async (env: Bindings, id: string): Promise<null> => {
   const prisma = getPrisma(env)
-  await prisma.event.delete({ where: { id: id } })
+  try {
+    await prisma.event.delete({ where: { id: id } })
+  } catch (error) {
+    if (isPrismaNotFoundError(error)) throw new HTTPException(404, { message: 'Event not found' })
+    throw error
+  }
   return null
 }

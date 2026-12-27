@@ -3,12 +3,11 @@ import {
   filterAdminEvents,
   type VerificationFilter
 } from '@biccame/shared/domain/admin-event-filter'
-import type { Event } from '@biccame/shared/schemas/event.dto'
 import dayjs from 'dayjs'
 import { useAtom } from 'jotai'
 import { orderBy } from 'lodash-es'
-import { motion } from 'motion/react'
 import { useMemo } from 'react'
+import { toast } from 'sonner'
 import { eventListAdminStoreFilterAtom } from '@/atoms/event-list-admin-store-filter-atom'
 import { eventListActiveTabAtom, eventListPagesAtom } from '@/atoms/event-list-atom'
 import { eventStatusFilterAtom } from '@/atoms/event-status-filter-atom'
@@ -18,7 +17,7 @@ import { EventListPagination } from '@/components/admin/event-list-pagination'
 import { FilterHeader } from '@/components/common/filter-header'
 import { EventStatusFilter } from '@/components/events/event-status-filter'
 import { EventStoreFilter } from '@/components/events/event-store-filter'
-import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCloudflareAccess } from '@/hooks/use-cloudflare-access'
 import { useAdminEvents, useDeleteEvent } from '@/hooks/use-events'
 import { cn } from '@/lib/utils'
@@ -120,6 +119,12 @@ export const EventList = () => {
     return filtered.slice(start, start + perPage)
   }, [filtered, effectivePage])
 
+  // Radix のタブは値を string で返すため、一覧にあるカテゴリだけを受け付ける。
+  const handleTabChange = (value: string) => {
+    const next = CATEGORIES.find((category) => category === value)
+    if (next !== undefined) setActiveTab(next)
+  }
+
   /**
    * イベントを削除
    */
@@ -127,7 +132,7 @@ export const EventList = () => {
     try {
       await deleteEvent.mutateAsync(id)
     } catch {
-      alert(EVENT_LIST_LABELS.deleteError)
+      toast.error(EVENT_LIST_LABELS.deleteError)
     }
   }
 
@@ -156,7 +161,7 @@ export const EventList = () => {
   }
 
   return (
-    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Event['category'])}>
+    <Tabs value={activeTab} onValueChange={handleTabChange}>
       {/* ステータス・確認状態・店舗フィルタ */}
       <div className='mb-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:gap-4'>
         <div className='flex-1 md:min-w-72'>
@@ -170,29 +175,17 @@ export const EventList = () => {
         </div>
       </div>
 
-      <div className='mb-4 relative bg-muted rounded-lg p-1'>
-        <div className='flex relative'>
-          {CATEGORIES.map((category) => (
-            <button
-              key={category}
-              type='button'
-              onClick={() => setActiveTab(category)}
-              className='relative flex-1 py-1.5 text-xs font-semibold text-center z-10 transition-colors'
-            >
-              <span className={activeTab === category ? 'text-foreground' : 'text-muted-foreground'}>
-                {EVENT_CATEGORY_LABELS[category]}
-              </span>
-              {activeTab === category && (
-                <motion.div
-                  layoutId='activeTab'
-                  className='absolute inset-0 bg-card rounded-md shadow-sm -z-10'
-                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                />
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
+      <TabsList aria-label='カテゴリ' className='mb-2 w-full'>
+        {CATEGORIES.map((category) => (
+          <TabsTrigger
+            key={category}
+            value={category}
+            className='min-w-0 px-1 text-xs font-semibold text-muted-foreground dark:data-[state=active]:bg-card'
+          >
+            {EVENT_CATEGORY_LABELS[category]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
 
       {CATEGORIES.map((category) => (
         <TabsContent key={category} value={category}>

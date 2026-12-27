@@ -9,7 +9,8 @@ type BotSettingsBackLink = { to: '/admin' | '/admin/webhooks'; label: string }
 
 type BotSettingsLayoutProps = {
   title: string
-  description: string
+  /** 見出しと内容だけでは伝わらない補足があるときだけ指定する。 */
+  description?: string
   actions?: ReactNode
   /** 未指定は管理画面（最上位）に戻る。受信詳細のように親が受信履歴の画面は指定する。 */
   back?: BotSettingsBackLink
@@ -26,22 +27,24 @@ export const BotSettingsLayout = ({
   children
 }: BotSettingsLayoutProps) => (
   <div className='min-h-screen bg-page-bg'>
-    <main className='mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6'>
+    <div className='mx-auto max-w-6xl px-4 py-4 md:px-8 md:py-6'>
       <Button variant='ghost' size='sm' className='-ml-2 mb-4 text-muted-foreground' asChild>
         <Link to={back.to}>
           <ArrowLeft className='size-4' />
           {back.label}
         </Link>
       </Button>
-      <header className='mb-6 flex flex-wrap items-start justify-between gap-4 pb-5'>
+      <header className='mb-6 flex flex-wrap items-center justify-between gap-4 pb-5'>
         <div>
           <h1 className='font-display text-2xl font-bold md:text-3xl'>{title}</h1>
-          <p className='mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground'>{description}</p>
+          {description !== undefined && (
+            <p className='mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground'>{description}</p>
+          )}
         </div>
         {actions && <div className='flex flex-wrap items-center gap-2'>{actions}</div>}
       </header>
       {children}
-    </main>
+    </div>
   </div>
 )
 

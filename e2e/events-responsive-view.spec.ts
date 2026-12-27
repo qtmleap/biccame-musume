@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
+import { validatedEvents } from './fixtures/validated-events'
 import { paintEvidence } from './local/support'
 
 const phase = process.env.B02_PHASE ?? 'after'
@@ -16,24 +17,27 @@ function statusOn(event: { startDate: string; endDate: string }): keyof typeof s
   if (todayJst === event.endDate) return 'last_day'
   return 'ongoing'
 }
-const events = ['limited_card', 'regular_card', 'ackey', 'other'].flatMap((category, c) =>
-  ['ongoing', 'upcoming', 'last_day', 'ended'].map((status, i) => ({
-    uuid: `550e8400-e29b-41d4-a716-${String(c * 4 + i).padStart(12, '0')}`,
-    category,
-    title: `${category} 秋の記念プレゼント ${status}`,
-    stores: category === 'regular_card' ? [['sapporo'], ['akiba'], ['shinjyuku'], ['nagoyagate']][i] : ['sapporo'],
-    startDate: status === 'upcoming' ? '2026-10-24' : '2026-10-01',
-    endDate: status === 'last_day' ? '2026-10-20' : status === 'ended' ? '2026-10-18' : '2026-11-06',
-    isVerified: true,
-    isPreliminary: false,
-    conditions: [],
-    status,
-    daysUntil: 0,
-    interestedCount: 0,
-    completedCount: 0,
-    createdAt: '2026-10-01',
-    updatedAt: '2026-10-01'
-  }))
+const events = validatedEvents(
+  ['limited_card', 'regular_card', 'ackey', 'other'].flatMap((category, c) =>
+    ['ongoing', 'upcoming', 'last_day', 'ended'].map((status, i) => ({
+      uuid: `550e8400-e29b-41d4-a716-${String(c * 4 + i).padStart(12, '0')}`,
+      category,
+      title: `${category} 秋の記念プレゼント ${status}`,
+      stores: category === 'regular_card' ? [['sapporo'], ['akiba'], ['shinjyuku'], ['nagoyagate']][i] : ['sapporo'],
+      characterIds: ['sapporo'],
+      startDate: status === 'upcoming' ? '2026-10-24' : '2026-10-01',
+      endDate: status === 'last_day' ? '2026-10-20' : status === 'ended' ? '2026-10-18' : '2026-11-06',
+      isVerified: true,
+      isPreliminary: false,
+      conditions: [],
+      status,
+      daysUntil: 0,
+      interestedCount: 0,
+      completedCount: 0,
+      createdAt: '2026-10-01',
+      updatedAt: '2026-10-01'
+    }))
+  )
 )
 async function install(page: Page) {
   await page.clock.setFixedTime(fixedNow)
@@ -133,7 +137,7 @@ test('today position scrolls timetable and returns current JST month', async ({ 
   await page.getByRole('button', { name: '26/11', exact: true }).click()
   await page.getByRole('button', { name: '今日の位置へ', exact: true }).click()
   await expect.poll(() => region.evaluate((e) => e.scrollLeft)).toBe(608)
-  await expect(page.getByText('左右にスクロールして日付を確認できます', { exact: true })).toBeVisible()
+  await expect(region).toHaveAccessibleDescription('左右にスクロールして日付を確認できます')
 })
 for (const theme of ['light', 'dark'])
   for (const width of widths)
@@ -145,13 +149,19 @@ for (const theme of ['light', 'dark'])
       await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' })
       await expect(page.getByRole('heading', { name: 'イベント一覧', exact: true })).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
-      // The initial scroll schedules a rAF and a 150ms label fade; settle that queued work before the paint guard.
-      await page.waitForTimeout(200)
+      // The initial scroll reaches the labels through a scroll event and a rAF before hiding them for 150ms, so each
+      // probe lets a few frames pass before reading opacity; otherwise it can pass before the fade has even started.
       await expect
         .poll(() =>
-          page
-            .locator('section .absolute.top-1 > div')
-            .evaluateAll((elements) => elements.every((element) => getComputedStyle(element).opacity === '1'))
+          page.evaluate(async () => {
+            const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+            await nextFrame()
+            await nextFrame()
+            await nextFrame()
+            await nextFrame()
+            const labels = [...document.querySelectorAll('section .absolute.top-1 > div')]
+            return labels.length > 0 && labels.every((label) => getComputedStyle(label).opacity === '1')
+          })
         )
         .toBe(true)
       const verified = await themeCheck(page, theme)
@@ -237,6 +247,8 @@ for (const theme of ['light', 'dark'])
     await themeCheck(page, theme)
     const links = page.locator('section .absolute.top-1 > a')
     await expect(links).toHaveCount(16)
+    // zinc-50 text in dark, zinc-900 text in light.
+    const foreground = theme === 'dark' ? [250, 250, 250] : [24, 24, 27]
     const evidence = []
     for (const link of await links.all()) {
       await link.hover()
@@ -280,15 +292,15 @@ for (const theme of ['light', 'dark'])
           ),
           outline: getComputedStyle(el).outlineStyle,
           background: getComputedStyle(bar).backgroundColor,
-          colors: [...bar.querySelectorAll('div span')].map((span) => getComputedStyle(span).color)
+          colors: [...bar.querySelectorAll('div span')].map((span) => over(getComputedStyle(span).color, '#fff'))
         }
       })
-      // Hover darkens the whole band with --gantt-foreground at 10% alpha, with no outline.
-      expect(measured.foreground).toEqual([24, 24, 27])
+      // Hover tints the whole band with --gantt-foreground (dark on light bands, light on dark bands) at 10% alpha, with no outline.
+      expect(measured.foreground).toEqual(foreground)
       expect(Math.abs(measured.overlayAlpha - 0.1)).toBeLessThanOrEqual(0.01)
       expect(measured.referenceDelta).toBeLessThanOrEqual(1)
       expect(measured.outline).toBe('none')
-      for (const color of measured.colors) expect(color).toBe('rgb(24, 24, 27)')
+      for (const color of measured.colors) expect(color).toEqual(foreground)
       evidence.push(measured)
     }
     await mkdir(scratch, { recursive: true })

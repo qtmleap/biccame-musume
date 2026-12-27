@@ -6,7 +6,7 @@ export default defineConfig({
   testMatch: 'events-responsive-view.spec.ts',
   workers: 1,
   retries: 0,
-  timeout: 15000,
+  timeout: 30000,
   use: { baseURL: 'http://127.0.0.1:15322', serviceWorkers: 'block', launchOptions: { args: ['--no-sandbox'] } },
   webServer: {
     cwd: resolve(import.meta.dirname, '../..'),

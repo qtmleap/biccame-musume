@@ -1,24 +1,28 @@
 import { expect, type Page, test } from '@playwright/test'
 import dayjs from 'dayjs'
+import { validatedEvents } from './fixtures/validated-events'
 
-const events = ['limited_card', 'regular_card', 'ackey', 'other'].flatMap((category, c) =>
-  Array.from({ length: 4 }, (_, i) => ({
-    uuid: `550e8400-e29b-41d4-a716-${String(c * 4 + i).padStart(12, '0')}`,
-    category,
-    title: `${category} 秋の記念プレゼント ${i}`,
-    stores: ['sapporo'],
-    startDate: '2026-10-01',
-    endDate: '2026-11-06',
-    status: 'ongoing',
-    daysUntil: 0,
-    isVerified: true,
-    isPreliminary: false,
-    conditions: [],
-    interestedCount: 0,
-    completedCount: 0,
-    createdAt: '2026-10-01',
-    updatedAt: '2026-10-01'
-  }))
+const events = validatedEvents(
+  ['limited_card', 'regular_card', 'ackey', 'other'].flatMap((category, c) =>
+    Array.from({ length: 4 }, (_, i) => ({
+      uuid: `550e8400-e29b-41d4-a716-${String(c * 4 + i).padStart(12, '0')}`,
+      category,
+      title: `${category} 秋の記念プレゼント ${i}`,
+      stores: ['sapporo'],
+      characterIds: ['sapporo'],
+      startDate: '2026-10-01',
+      endDate: '2026-11-06',
+      status: 'ongoing',
+      daysUntil: 0,
+      isVerified: true,
+      isPreliminary: false,
+      conditions: [],
+      interestedCount: 0,
+      completedCount: 0,
+      createdAt: '2026-10-01',
+      updatedAt: '2026-10-01'
+    }))
+  )
 )
 const install = async (page: Page) => {
   await page.clock.setFixedTime(dayjs('2026-10-19T16:00:00Z').toDate())

@@ -1,7 +1,7 @@
 import { discordStatusSchema } from '@biccame/shared/bot'
 import { ClefModelSchema } from '@biccame/shared/event-detect/clef'
 import { FieldThresholdsSchema, StoredFieldThresholdsSchema } from '@biccame/shared/event-detect/detection'
-import { WebhookConfigurationSchema } from '@biccame/shared/schemas/webhook.dto'
+import { ExtractionModelSchema, WebhookConfigurationSchema } from '@biccame/shared/schemas/webhook.dto'
 import { z } from 'zod'
 
 export const AdminBotStatusSchema = z.object({
@@ -33,11 +33,14 @@ export type EventThresholds = z.infer<typeof EventThresholdsSchema>
 // 8 キーだけで保存する古いクライアント（PWA のキャッシュ）のリクエストを 400 にしないため。レスポンス（状態）は常に全項目を返す。
 export const AdminBotConfigurationRequestSchema = z.strictObject({
   model: ClefModelSchema,
+  // 抽出モデルを知らない古いクライアント（PWA のキャッシュ）は送らない。省略時は保存済みの値を変えない。
+  extractionModel: ExtractionModelSchema.optional(),
   thresholds: EventThresholdsSchema,
   fieldThresholds: StoredFieldThresholdsSchema
 })
 export const AdminBotConfigurationResponseSchema = z.strictObject({
   model: ClefModelSchema,
+  extractionModel: ExtractionModelSchema.optional(),
   thresholds: EventThresholdsSchema,
   fieldThresholds: FieldThresholdsSchema
 })

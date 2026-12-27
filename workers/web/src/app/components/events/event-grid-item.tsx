@@ -26,8 +26,10 @@ type EventGridItemProps = {
 const getEndingSoonBackground = (event: Event): string | undefined => {
   const currentTime = dayjs()
   const startDate = dayjs(event.startDate)
-  const endDate = event.endDate ? dayjs(event.endDate) : null
+  const endDate = event.endDate ? dayjs(event.endDate).endOf('day') : null
 
+  // 最終日は終日有効。開始からの進捗に関係なく最も強い色にする
+  if (event.status === 'last_day') return 'bg-destructive/15'
   if (!endDate) return undefined
   if (event.endedAt != null) return undefined
   if (currentTime.isAfter(endDate)) return undefined
@@ -37,7 +39,7 @@ const getEndingSoonBackground = (event: Event): string | undefined => {
   const elapsed = currentTime.diff(startDate)
   const progress = elapsed / totalDuration
 
-  if (progress >= 0.95) return 'bg-destructive/20'
+  if (progress >= 0.95) return 'bg-destructive/15'
   if (progress >= 0.85) return 'bg-destructive/10'
   if (progress >= 0.7) return 'bg-warning/10'
   return undefined
@@ -75,14 +77,16 @@ export const EventGridItem = ({ event, index = 0, compact = false }: EventGridIt
           )}
           <div data-event-heading className='mb-1 md:mb-2'>
             <div className='flex-1 min-w-0'>
-              <div className='mb-1 md:mb-1.5 flex flex-wrap items-center gap-1.5'>
+              <div className='mb-1 md:mb-1.5 flex items-start justify-between gap-1.5'>
+                <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                  {CATEGORY_BADGE[event.category](EVENT_CATEGORY_LABELS[event.category])}
+                  <EventCharacterBadge event={event} />
+                </div>
                 {!compact && (
-                  <span data-status-badge className='ml-auto order-last'>
+                  <span data-status-badge className='flex shrink-0'>
                     {STATUS_BADGE[event.status]()}
                   </span>
                 )}
-                {CATEGORY_BADGE[event.category](EVENT_CATEGORY_LABELS[event.category])}
-                <EventCharacterBadge event={event} />
               </div>
               <h3 className='text-sm leading-5 md:text-base md:leading-6 font-semibold text-foreground line-clamp-2 break-words'>
                 {event.title}

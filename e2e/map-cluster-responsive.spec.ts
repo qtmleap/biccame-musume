@@ -202,6 +202,20 @@ const geometry = async (page: import('@playwright/test').Page) =>
   JSON.parse((await page.getByTestId('map-geometry').textContent()) || '{}')
 const camera = async (page: import('@playwright/test').Page) =>
   JSON.parse((await page.getByTestId('map-state').textContent()) || '{}')
+// 下に重なる要素（選択カードか Sheet）の上端と操作部の下端から、選択ピンの縦のずれは一意に決まる。
+// 0 になるまで待つと、古い余白で一度ずらした途中の値を拾わない。
+const offsetErrorY = async (page: import('@playwright/test').Page, overlay: import('@playwright/test').Locator) => {
+  const expected = await overlay.evaluate((element) => {
+    const map = document.querySelector('[data-testid=map]')
+    const controls = document.querySelector('select[aria-label="地域"]')?.parentElement
+    if (!map || !controls) throw new Error('Map fixture missing')
+    const mapBox = map.getBoundingClientRect()
+    const bottom = mapBox.bottom - element.getBoundingClientRect().top + 24
+    const top = controls.getBoundingClientRect().bottom - mapBox.top + 24
+    return (bottom - top) / 2
+  })
+  return (await geometry(page)).offset.y - expected
+}
 for (const width of widths)
   test(`region cluster selection and measured camera at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -234,8 +248,10 @@ for (const width of widths)
       .click()
     await expect(page.getByRole('link', { name: /東京店舗A/ })).toBeVisible()
     await expect.poll(async () => (await camera(page)).zoom).toBe(17)
-    await expect.poll(async () => (await geometry(page)).offset.y).toBeGreaterThan(0)
+    const card = page.locator('[data-testid=map] ~ div:has(a[href="/characters/tokyo-a"])')
+    await expect.poll(() => offsetErrorY(page, card)).toBeCloseTo(0, 3)
     const first = await geometry(page)
+    expect(first.offset.y).toBeGreaterThan(0)
     await page.getByRole('button', { name: '東京店舗Aを選択', exact: true }).focus()
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await geometry(page)).offset).toEqual(first.offset)
@@ -262,20 +278,23 @@ for (const width of widths)
     expect(visible.markerTop).toBeGreaterThan(visible.controlsBottom)
     expect(visible.markerBottom).toBeLessThan(visible.cardTop)
     // Opening a Sheet/panel moves the selected pin into remaining map space, and closing resets it.
+    const sheet = page.locator('[data-slot=sheet-content]')
     await list.click()
-    await expect
-      .poll(async () => (width >= 768 ? (await geometry(page)).offset.x : (await geometry(page)).offset.y))
-      .toEqual(width >= 768 ? (24 - 328) / 2 : expect.any(Number))
+    if (width >= 768) await expect.poll(async () => (await geometry(page)).offset.x).toBe((24 - 328) / 2)
+    else await expect.poll(() => offsetErrorY(page, sheet)).toBeCloseTo(0, 3)
     const open = await geometry(page)
     if (width < 768) expect(open.offset.y).toBeGreaterThan(first.offset.y)
     await page.getByRole('button', { name: '店舗一覧を閉じる' }).click()
     await expect.poll(async () => (await geometry(page)).offset).toEqual(first.offset)
     await page.setViewportSize({ width, height: 1000 })
+    // ずれは高さを変えても同じ値なので、地図が新しい高さに追従したことを先に確かめる。
+    await expect
+      .poll(() => page.getByTestId('map').evaluate((element) => element.getBoundingClientRect().bottom))
+      .toBe(1000)
     await expect.poll(async () => (await geometry(page)).offset).toEqual(first.offset)
     await list.click()
-    await expect
-      .poll(async () => (width >= 768 ? (await geometry(page)).offset.x : (await geometry(page)).offset.y))
-      .toEqual(width >= 768 ? -152 : expect.any(Number))
+    if (width >= 768) await expect.poll(async () => (await geometry(page)).offset.x).toBe(-152)
+    else await expect.poll(() => offsetErrorY(page, sheet)).toBeCloseTo(0, 3)
     const previous = await camera(page)
     await page.getByRole('button', { name: /位置未登録店舗/ }).click()
     await expect(page.getByRole('link', { name: /位置未登録店舗/ })).toContainText('地図位置未登録')

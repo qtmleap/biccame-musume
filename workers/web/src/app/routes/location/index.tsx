@@ -1,12 +1,13 @@
 import { getStorePosition } from '@biccame/shared/domain/store-position'
 import type { StoreData } from '@biccame/shared/schemas/store.dto'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { AdvancedMarker, APIProvider, Map as GoogleMap, Pin, useMap } from '@vis.gl/react-google-maps'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
 import { LoadingFallback } from '@/components/common/loading-fallback'
 import { StoreList } from '@/components/location/store-list'
 import { SelectedStoreInfo } from '@/components/selected-store-info'
+import { Button } from '@/components/ui/button'
 import { useCharacters } from '@/hooks/use-characters'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { clusterStores, getStoreBounds } from '@/utils/map-layout'
@@ -250,11 +251,14 @@ const LocationContent = () => {
 
   if (!apiKey) {
     return (
-      <div className='min-h-screen flex items-center justify-center'>
-        <div className='text-center'>
-          <p className='text-destructive mb-2'>Google Maps APIキーが設定されていません</p>
-          <p className='text-sm text-muted-foreground'>.envファイルにVITE_GOOGLE_MAPS_API_KEYを設定してください</p>
+      <div className='flex min-h-[60vh] flex-col items-center justify-center gap-6 px-4 text-center'>
+        <div className='space-y-2'>
+          <p className='text-lg font-semibold text-foreground'>現在マップを表示できません。</p>
+          <p className='text-sm text-muted-foreground'>店舗一覧から各店舗の場所をご確認いただけます。</p>
         </div>
+        <Button asChild className='bg-brand text-brand-foreground hover:bg-brand/90'>
+          <Link to='/characters'>ビッカメ娘・店舗一覧を見る</Link>
+        </Button>
       </div>
     )
   }

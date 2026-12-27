@@ -15,7 +15,7 @@ import {
 import { useBadgeHoldersCount } from '@/hooks/use-badge-holders'
 import { getBadgeIcon } from '@/lib/badge-icons'
 import { DURATION } from '@/lib/motion'
-import { getStickerRotation, STICKER_HOVER_TRANSITION, STICKER_SHADOW_SM } from '@/lib/sticker'
+import { getStickerRotation, STICKER_HOVER_TRANSITION } from '@/lib/sticker'
 import { cn } from '@/lib/utils'
 import { BADGE_RARITY_LABELS } from '@/locales/app.content'
 
@@ -25,31 +25,26 @@ type BadgeCardProps = {
   index: number
 }
 
-const RARITY_STYLES: Record<BadgeRarity, { ring: string; glow: string; chip: string }> = {
+const RARITY_STYLES: Record<BadgeRarity, { ring: string; chip: string }> = {
   common: {
     ring: 'ring-1 ring-border',
-    glow: '',
     chip: 'bg-muted text-muted-foreground'
   },
   rare: {
     ring: 'ring-2 ring-status-upcoming',
-    glow: 'shadow-[0_0_18px_-4px_var(--status-upcoming)]',
     chip: 'bg-status-upcoming text-status-upcoming-foreground'
   },
   epic: {
-    ring: 'ring-2 ring-favorite',
-    glow: 'shadow-[0_0_22px_-4px_var(--favorite)]',
-    chip: 'bg-favorite text-favorite-foreground'
+    ring: 'ring-2 ring-badge-epic',
+    chip: 'bg-badge-epic text-badge-epic-foreground'
   },
   legendary: {
     ring: 'ring-2 ring-rank-gold',
-    glow: 'shadow-[0_0_28px_-2px_var(--rank-gold)]',
     chip: 'bg-rank-gold text-rank-gold-foreground'
   },
   mythic: {
     ring: 'ring-2 ring-rank-mythic',
-    glow: 'shadow-[0_0_36px_-2px_var(--rank-mythic-via)]',
-    chip: 'bg-gradient-to-br from-rank-mythic-from via-rank-mythic-via to-rank-mythic-to text-rank-mythic-foreground'
+    chip: 'bg-rank-mythic text-rank-mythic-foreground'
   }
 }
 
@@ -72,7 +67,6 @@ export const BadgeCard = ({ badge, earnedAt, index }: BadgeCardProps) => {
         stiffness: 140,
         damping: 14
       }}
-      style={{ filter: earned ? STICKER_SHADOW_SM : undefined }}
       className='py-3'
     >
       <motion.div
@@ -83,15 +77,14 @@ export const BadgeCard = ({ badge, earnedAt, index }: BadgeCardProps) => {
         className={cn(
           'relative rounded-2xl overflow-hidden',
           'flex flex-col items-center justify-center gap-1 px-2 py-3',
-          earned ? 'bg-card cursor-pointer' : 'bg-muted/40',
-          style.ring,
-          earned && style.glow
+          earned ? 'bg-card cursor-pointer shadow-sm' : 'bg-muted/40',
+          style.ring
         )}
       >
         <div
           className={cn(
             'relative flex items-center justify-center rounded-full size-14 md:size-16',
-            earned ? cn(style.chip, 'shadow-inner') : 'bg-foreground/10'
+            earned ? style.chip : 'bg-foreground/10'
           )}
           aria-hidden
         >
@@ -111,10 +104,10 @@ export const BadgeCard = ({ badge, earnedAt, index }: BadgeCardProps) => {
           )}
         </div>
 
-        <div className='mt-1 text-center px-1 leading-tight'>
+        <div className='mt-1 w-full min-w-0 text-center px-1 leading-tight'>
           <div
             className={cn(
-              'font-bold text-xs md:text-sm truncate',
+              'font-bold text-xs md:text-sm line-clamp-2 break-words',
               earned ? 'text-foreground' : 'text-muted-foreground'
             )}
           >
@@ -138,15 +131,7 @@ export const BadgeCard = ({ badge, earnedAt, index }: BadgeCardProps) => {
       </DialogTrigger>
       <DialogContent className='sm:max-w-sm'>
         <DialogHeader className='items-center text-center'>
-          <div
-            className={cn(
-              'flex items-center justify-center rounded-full size-20 mb-3',
-              style.chip,
-              'shadow-inner',
-              style.glow
-            )}
-            aria-hidden
-          >
+          <div className={cn('flex items-center justify-center rounded-full size-20 mb-3', style.chip)} aria-hidden>
             <Icon className='size-10' strokeWidth={2.2} />
           </div>
           <span

@@ -4,7 +4,9 @@ import { moderateText } from '@api/lib/moderation'
 import { containsNgWord } from '@api/lib/ng-words'
 import { sanitizeCommentBody } from '@api/lib/sanitize'
 import { verifyTokenOptional } from '@api/lib/token'
+import { limitBody } from '@api/middleware/body-limit'
 import { CFAuth } from '@api/middleware/cloudflare-access'
+import { ipCheck } from '@api/middleware/ip-check'
 import { createComment, deleteComment, listComments } from '@api/services/comment-service'
 import type { Bindings, Variables } from '@api/types/bindings'
 import {
@@ -13,6 +15,8 @@ import {
   ListCommentsResponseSchema
 } from '@biccame/shared/schemas/comment.dto'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
+
+const MAX_BODY_BYTES = 16_384
 
 const routes = new OpenAPIHono<{ Bindings: Bindings; Variables: Variables }>()
 
@@ -62,6 +66,7 @@ routes.openapi(
         uuid: z.uuid()
       }),
       body: {
+        required: true,
         content: {
           'application/json': {
             schema: CreateCommentRequestSchema
@@ -86,6 +91,14 @@ routes.openapi(
         },
         description: 'バリデーションエラーまたはモデレーションNG'
       },
+      403: {
+        content: { 'application/json': { schema: z.object({ message: z.string().nonempty() }) } },
+        description: 'クライアントIPを確認できない'
+      },
+      413: {
+        content: { 'application/json': { schema: z.object({ message: z.string().nonempty() }) } },
+        description: '本文が上限を超過'
+      },
       404: {
         content: {
           'application/json': {
@@ -107,7 +120,7 @@ routes.openapi(
         description: 'キャラクター情報を取得できません'
       }
     },
-    middleware: [verifyTokenOptional] as const,
+    middleware: [ipCheck, limitBody(MAX_BODY_BYTES), verifyTokenOptional] as const,
     tags: ['comments']
   }),
   async (c) => {
@@ -115,7 +128,7 @@ routes.openapi(
     const { characterId, body } = c.req.valid('json')
     const userId = c.get('jwtPayload')?.uid
 
-    const ip = c.req.header('cf-connecting-ip') ?? '127.0.0.1'
+    const ip = c.get('CLIENT_IP')
 
     // 1. レート制限
     const { success: rateLimitOk } = await c.env.COMMENT_RATE_LIMITER.limit({ key: ip })

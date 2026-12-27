@@ -28,7 +28,7 @@ const RouteComponent = () => {
                     href='https://www.biccamera.com/bc/c/info/enqueteselect/index.jsp'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-brand hover:underline inline-flex items-center gap-1 text-sm'
+                    className='text-link-foreground hover:underline inline-flex items-center gap-1 text-sm'
                   >
                     ビックカメラ公式のお問い合わせ窓口
                     <ExternalLink className='h-4 w-4' />
@@ -40,7 +40,7 @@ const RouteComponent = () => {
                     href='https://www.itall.co.jp/contact/'
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-brand hover:underline inline-flex items-center gap-1 text-sm'
+                    className='text-link-foreground hover:underline inline-flex items-center gap-1 text-sm'
                   >
                     アイティオール株式会社のお問い合わせフォーム
                     <ExternalLink className='h-4 w-4' />

@@ -39,38 +39,39 @@ const setup = async (page: Page, theme = 'light') => {
   await expect(page.getByRole('heading', { name: 'ルート計算' })).toBeVisible()
   return { requests, errors }
 }
+const calculateButton = (page: Page) => page.getByRole('button', { name: '訪問順を計算' })
+// 手順の一覧や説明文を置かない画面であること
+const expectNoInstructions = async (page: Page) => {
+  await expect(page.getByRole('list', { name: 'ルート計算の手順' })).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveCount(0)
+}
 const add = async (page: Page, name: string) => {
   await page.getByRole('combobox').first().click()
   await page.getByRole('option', { name, exact: true }).click()
 }
 
-test('instructions and distinct disabled reasons update without AI calls', async ({ page }) => {
+test('calculate button enables only for valid input without AI calls', async ({ page }) => {
   const { requests, errors } = await setup(page)
-  await expect(page.getByText('店舗を2〜5件選択', { exact: true })).toBeVisible()
-  await expect(page.getByText('利用駅を確認', { exact: true })).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('まず店舗を2〜5件選択してください。')
-  await expect(page.getByRole('button', { name: '訪問順を計算' })).toBeDisabled()
+  await expectNoInstructions(page)
+  await expect(calculateButton(page)).toBeDisabled()
   await add(page, '店舗A')
-  await expect(page.getByRole('status')).toHaveText('あと1店舗選択してください（現在1件）。')
+  await expect(calculateButton(page)).toBeDisabled()
   await add(page, '駅未設定の店舗')
-  await expect(page.getByRole('status')).toHaveText(
-    '利用駅が未設定の店舗があります。各店舗の利用駅を確認してください。'
-  )
-  await expect(page.getByRole('button', { name: '訪問順を計算' })).toBeDisabled()
+  await expect(calculateButton(page)).toBeDisabled()
   expect(requests).toHaveLength(0)
   await page.getByRole('button', { name: '駅未設定の店舗をルートから削除' }).focus()
   await page.keyboard.press('Enter')
   await add(page, '店舗B')
-  await expect(page.getByRole('status')).toHaveText('利用駅を確認したら、訪問順を計算できます。')
+  await expect(calculateButton(page)).toBeEnabled()
   await page.getByRole('combobox', { name: '店舗Aの利用駅' }).focus()
   await page.keyboard.press('Space')
   await page.getByRole('option', { name: '新宿', exact: true }).click()
   expect(requests).toHaveLength(0)
-  await page.getByRole('button', { name: '訪問順を計算' }).click()
+  await calculateButton(page).click()
   await expect.poll(() => requests.length).toBe(1)
   await expect(page.getByText('所要時間を取得できませんでした').first()).toBeVisible()
   await expect(page.getByText('0分', { exact: true })).toHaveCount(0)
-  await expect(page.getByText('交通機関での最短経路を保証するものではありません。').first()).toBeVisible()
+  await expect(page.getByText('交通機関での最短経路を保証するものではありません。')).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -83,7 +84,8 @@ test('five-store cap and long names fit mobile while keyboard clear remains usab
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await page.getByRole('button', { name: '全てクリア' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toHaveText('まず店舗を2〜5件選択してください。')
+  await expect(page.getByText(/^選択中:/)).toHaveCount(0)
+  await expect(calculateButton(page)).toBeDisabled()
   expect(requests).toHaveLength(0)
   expect(errors).toEqual([])
 })
@@ -157,7 +159,7 @@ for (const theme of ['light', 'dark'])
       const pre = await measure(page, theme)
       expect(pre.scrollWidth).toBeLessThanOrEqual(width)
       if (phase !== 'before') {
-        await expect(page.getByText('店舗を2〜5件選択', { exact: true })).toBeVisible()
+        await expectNoInstructions(page)
         expect(pre.form.width).toBeLessThanOrEqual(768)
         expect(pre.select.y).toBeGreaterThan(pre.form.y)
       }

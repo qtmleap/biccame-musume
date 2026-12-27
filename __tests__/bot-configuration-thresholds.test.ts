@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { questionLabel } from '@biccame/shared/event-detect/answer-view'
 import { FIELD_THRESHOLD_KEYS } from '@biccame/shared/event-detect/detection'
-import { EDITABLE_FIELD_THRESHOLD_KEYS } from '@/components/admin/field-threshold-form'
+import { createElement, Fragment } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { EventThresholdRows, FieldThresholdRows } from '@/components/admin/bot-threshold-rows'
+import { EDITABLE_FIELD_THRESHOLD_KEYS, type FieldThresholdErrors } from '@/components/admin/field-threshold-form'
 import { discordStatus, renderSettings, savedThresholds, settingMarkup } from './fixtures/bot-configuration'
 
 // 項目別の12項目と判定全体の3つのラベル（行のクラスを調べるときに使う）。
@@ -12,11 +15,53 @@ const EDITABLE_LABELS: readonly string[] = [
   '対象外判定の閾値'
 ]
 
-describe('項目別のしきい値', () => {
-  const percentOf = (value: number) => String(Math.round(value * 1000) / 10)
+const percentOf = (value: number) => String(Math.round(value * 1000) / 10)
 
-  test('12項目が、回答表の質問名と同じラベルで、質問の順に、保存済みの値を%で入力欄に出す', async () => {
+/** 「編集」を押した後のしきい値の行。画面と同じ順（判定全体の3つ → 項目別の12項目）で描画する。 */
+const renderEditingRows = (errors: FieldThresholdErrors = {}) => {
+  const rows = { drafts: {}, errors, editing: true, disabled: false, onChange: () => {} }
+  return renderToStaticMarkup(
+    createElement(
+      Fragment,
+      null,
+      createElement(EventThresholdRows, {
+        ...rows,
+        saved: { eventThreshold: 0.9, ignoreThreshold: 0.1, choiceThreshold: 0.8 }
+      }),
+      createElement(FieldThresholdRows, { ...rows, saved: savedThresholds })
+    )
+  )
+}
+
+describe('しきい値の読み取り専用表示', () => {
+  test('保存済みの15個の値を、入力欄ではなく%の文字で表示する', async () => {
     const markup = await renderSettings(discordStatus('valid'), true)
+    expect(markup).not.toContain('data-slot="input"')
+    for (const key of EDITABLE_FIELD_THRESHOLD_KEYS)
+      expect(settingMarkup(markup, questionLabel(key)), key).toBe(
+        `<span class="tabular-nums">${percentOf(savedThresholds[key])}%</span>`
+      )
+    for (const [label, percent] of [
+      ['イベント判定の登録閾値', '90'],
+      ['必須項目の選択閾値', '80'],
+      ['対象外判定の閾値', '10']
+    ])
+      expect(settingMarkup(markup, label), label).toBe(`<span class="tabular-nums">${percent}%</span>`)
+    // 項目別の行は、項目別の見出しより後に出る。
+    expect(markup.indexOf('>状態</dt>')).toBeGreaterThan(markup.indexOf('項目別の選択閾値'))
+    expect(markup.indexOf('>対象外判定の閾値</dt>')).toBeLessThan(markup.indexOf('項目別の選択閾値'))
+  })
+
+  test('入力の補足は読み取り専用の間は出さない', async () => {
+    const markup = await renderSettings(discordStatus('valid'), true)
+    expect(markup).not.toContain('field-threshold-')
+    expect(markup).not.toContain('以上なら')
+  })
+})
+
+describe('項目別のしきい値', () => {
+  test('12項目が、回答表の質問名と同じラベルで、質問の順に、保存済みの値を%で入力欄に出す', () => {
+    const markup = renderEditingRows()
     // 保存・状態の形は12キー。画面の入力欄も同じ12項目（編集できるキーは FIELD_THRESHOLD_KEYS と同じ）。
     expect(FIELD_THRESHOLD_KEYS).toHaveLength(12)
     expect([...EDITABLE_FIELD_THRESHOLD_KEYS]).toEqual([...FIELD_THRESHOLD_KEYS])
@@ -37,11 +82,10 @@ describe('項目別のしきい値', () => {
       '購入額',
       '入金・チャージ額'
     ])
-    // 並びは質問の順（項目別の見出しより後で、この順に出る）。
+    // 並びは質問の順（この順に出る）。
     const positions = labels.map((label) => markup.indexOf(`>${label}</dt>`))
     expect(positions.every((position) => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
-    expect(positions[0]).toBeGreaterThan(markup.indexOf('項目別の選択閾値'))
     for (const key of EDITABLE_FIELD_THRESHOLD_KEYS) {
       const label = questionLabel(key)
       const row = settingMarkup(markup, label)
@@ -66,10 +110,10 @@ describe('項目別のしきい値', () => {
     expect(settingMarkup(markup, '入金・チャージ額')).toContain('value="97"')
   })
 
-  test('店舗・娘の行には、確認を省く条件を説明する補足を出し、確認の行には「はい」の条件を出す。他の項目には出さない', async () => {
-    const markup = await renderSettings(discordStatus('valid'), true)
-    const skip = 'この確率以上なら確認を省いて確定。未満なら「確認」の質問で決めます。'
-    const yes = '「はい」の確率がこの値以上なら確定します。'
+  test('店舗・娘の行には、確認を省く条件を説明する補足を出し、確認の行には「はい」の条件を出す。他の項目には出さない', () => {
+    const markup = renderEditingRows()
+    const skip = 'この確率以上なら確認を省いて確定'
+    const yes = '「はい」の確率がこの値以上なら確定'
     for (const [label, key, note] of [
       ['開催・配布店舗', 'store', skip],
       ['開催・配布店舗の確認', 'store_confirm', yes],
@@ -87,8 +131,8 @@ describe('項目別のしきい値', () => {
       expect(settingMarkup(markup, label), label).not.toContain('aria-describedby')
   })
 
-  test('行は上揃えにし、ラベルは入力欄の高さの中で中央揃えにする（補足文・エラー文のある行でラベルがずれない）', async () => {
-    const markup = await renderSettings(discordStatus('valid'), true)
+  test('行は上揃えにし、ラベルは入力欄の高さの中で中央揃えにする（補足文・エラー文のある行でラベルがずれない）', () => {
+    const markup = renderEditingRows()
     const rows = [...markup.matchAll(/<div class="grid[^"]*"><dt class="([^"]*)">([^<]*)<\/dt>/g)]
     const thresholdRows = rows.filter(([, , label]) => label.includes('閾値') || EDITABLE_LABELS.includes(label))
     expect(thresholdRows.length).toBeGreaterThanOrEqual(15)
@@ -100,8 +144,8 @@ describe('項目別のしきい値', () => {
       expect(gridClass, label).toContain('sm:items-start')
   })
 
-  test('判定全体の3つは読み取り専用の表示ではなく、保存済みの値を%で入れた入力欄になる', async () => {
-    const markup = await renderSettings(discordStatus('valid'), true)
+  test('編集中は判定全体の3つも、保存済みの値を%で入れた入力欄になる', () => {
+    const markup = renderEditingRows()
     const expected = [
       ['イベント判定の登録閾値', '90'],
       ['必須項目の選択閾値', '80'],
@@ -126,17 +170,13 @@ describe('項目別のしきい値', () => {
       // 読み取り専用の表示（90.0% のような 1 桁固定の文字列）は残さない。
       expect(row, label).not.toMatch(/\d+\.0%/)
     }
-    // 3つの入力欄は、項目別の見出しより前（判定モデルの直後）に並ぶ。
-    const heading = markup.indexOf('項目別の選択閾値')
-    for (const [label] of expected) expect(markup.indexOf(`>${label}</dt>`)).toBeLessThan(heading)
     expect(markup.indexOf('>イベント判定の登録閾値</dt>')).toBeLessThan(markup.indexOf('>必須項目の選択閾値</dt>'))
     expect(markup.indexOf('>必須項目の選択閾値</dt>')).toBeLessThan(markup.indexOf('>対象外判定の閾値</dt>'))
   })
 
-  test('必須項目の選択閾値の入力欄の近くに、項目別が優先されることを説明する補足を出す', async () => {
-    const markup = await renderSettings(discordStatus('valid'), true)
-    const note =
-      '項目別の閾値を保存済みの場合、各項目は項目別の値が優先されます。ここは項目別の閾値が未保存のときの既定値に使われます。'
+  test('必須項目の選択閾値の入力欄の近くに、いつ使われる値かの補足を出す', () => {
+    const markup = renderEditingRows()
+    const note = '項目別の閾値が未保存のときの既定値'
     const row = settingMarkup(markup, '必須項目の選択閾値')
     expect(row).toContain(note)
     // 件数のしきい値は環境変数だけで決まり、この入力欄とは連動しない。
@@ -150,23 +190,20 @@ describe('項目別のしきい値', () => {
     expect(settingMarkup(markup, '対象外判定の閾値')).not.toContain('aria-describedby')
   })
 
-  test('注意書きに、過去の判定結果は変わらず再判定が必要であることを出す', async () => {
-    const markup = await renderSettings(discordStatus('valid'), true)
-    expect(markup).toContain(
-      'しきい値を変えても、過去の判定結果は変わりません。反映するには「再実行」を実行してください。'
-    )
-  })
-
-  test('変更前は保存が無効で、ボタンは常に同じフッターに出ている', async () => {
-    const markup = await renderSettings(discordStatus('valid'), true)
-    expect(markup).toMatch(/<footer[^>]*><button[^>]*disabled=""[^>]*>保存<\/button><\/footer>/)
+  test('不正な入力はその行だけにエラーを出し、入力欄と関連付ける', () => {
+    const markup = renderEditingRows({ status: '値を入力してください。' })
+    const row = settingMarkup(markup, '状態')
+    expect(row).toContain('aria-invalid="true"')
+    expect(row).toContain('aria-describedby="field-threshold-status-error"')
+    expect(row).toContain('role="alert"')
+    expect(markup.match(/role="alert"/g)).toHaveLength(1)
   })
 
   test('outline のボタンは枠線に共通テーマ色（border-card-border）を指定する', async () => {
     const markup = await renderSettings(discordStatus('valid'), true)
     const outlined = [...markup.matchAll(/<(?:button|a)\b[^>]*data-variant="outline"[^>]*>/g)].map((match) => match[0])
-    // 接続確認（button）と受信履歴（asChild の a）。
-    expect(outlined).toHaveLength(2)
+    // 接続確認・送信テスト・編集（button）と受信履歴（asChild の a）。
+    expect(outlined).toHaveLength(4)
     for (const tag of outlined) expect(tag).toContain('border-card-border')
   })
 

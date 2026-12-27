@@ -51,7 +51,7 @@ const ControlledStatusFilter = ({ value: statusFilter, onChange: setStatusFilter
             id={`${id}-status-upcoming`}
             checked={statusFilter.upcoming}
             onCheckedChange={(checked) => setStatusFilter({ ...statusFilter, upcoming: checked === true })}
-            className='border-card data-[state=checked]:bg-status-upcoming-foreground data-[state=checked]:border-status-upcoming-foreground'
+            className='border-card data-[state=checked]:bg-status-upcoming-foreground dark:data-[state=checked]:bg-status-upcoming-foreground data-[state=checked]:border-status-upcoming-foreground'
           />
           <Label htmlFor={`${id}-status-upcoming`} className='text-foreground cursor-pointer'>
             {EVENT_STATUS_LABELS.upcoming}
@@ -62,7 +62,7 @@ const ControlledStatusFilter = ({ value: statusFilter, onChange: setStatusFilter
             id={`${id}-status-ongoing`}
             checked={statusFilter.ongoing}
             onCheckedChange={(checked) => setStatusFilter({ ...statusFilter, ongoing: checked === true })}
-            className='border-card data-[state=checked]:bg-success data-[state=checked]:border-success'
+            className='border-card data-[state=checked]:bg-success dark:data-[state=checked]:bg-success data-[state=checked]:border-success data-[state=checked]:text-zinc-950'
           />
           <Label htmlFor={`${id}-status-ongoing`} className='text-foreground cursor-pointer'>
             {EVENT_STATUS_LABELS.ongoing}
@@ -73,7 +73,7 @@ const ControlledStatusFilter = ({ value: statusFilter, onChange: setStatusFilter
             id={`${id}-status-ended`}
             checked={statusFilter.ended}
             onCheckedChange={(checked) => setStatusFilter({ ...statusFilter, ended: checked === true })}
-            className='border-card data-[state=checked]:bg-muted-foreground data-[state=checked]:border-muted-foreground'
+            className='border-card data-[state=checked]:bg-muted-foreground dark:data-[state=checked]:bg-muted-foreground data-[state=checked]:border-muted-foreground'
           />
           <Label htmlFor={`${id}-status-ended`} className='text-foreground cursor-pointer'>
             {EVENT_STATUS_LABELS.ended}

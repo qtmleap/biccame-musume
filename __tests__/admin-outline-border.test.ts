@@ -49,8 +49,10 @@ describe('管理画面の outline ボタンの枠線色', () => {
     ['workers/web/src/app/components/admin/webhook-job-list.tsx', 4],
     // 条件をクリア。
     ['workers/web/src/app/components/admin/webhook-filter-toolbar.tsx', 1],
-    // 接続確認と受信履歴。
-    ['workers/web/src/app/components/admin/bot-management.tsx', 2],
+    // 接続確認・送信テスト・編集・受信履歴・キャンセル。
+    ['workers/web/src/app/components/admin/bot-management.tsx', 5],
+    // 詳細・コピー・編集・削除。
+    ['workers/web/src/app/components/admin/event-card.tsx', 4],
     // バッジの所持数ランキング。
     ['workers/web/src/app/routes/admin/badges/index.tsx', 1]
   ] as const)('%sの outline ボタンはすべて %i 個とも border-card-border を指定する', async (path, count) => {

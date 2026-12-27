@@ -1,4 +1,9 @@
-import { parseWebhookFailureCode, type WebhookFailureStage } from '@biccame/shared/domain/webhook-failure'
+import {
+  type ExtractionHttpErrorDetail,
+  parseExtractionHttpErrorCode,
+  parseWebhookFailureCode,
+  type WebhookFailureStage
+} from '@biccame/shared/domain/webhook-failure'
 import { isAutoRegisteredWebhookJob } from '@biccame/shared/domain/webhook-rejudge'
 import { isStalledWebhookJudging } from '@biccame/shared/domain/webhook-stalled'
 import { type WebhookKeywordVerdict, webhookKeywordVerdict } from '@biccame/shared/event-detect/detection'
@@ -62,8 +67,6 @@ export const webhookPostStatusIsTentative = (job: PostStatusFields, threshold: n
 /** 未確定の理由。しきい値は設定値から表示する。 */
 export const webhookPostStatusTentativeReason = (threshold: number): string =>
   `確信度がしきい値(${percentLabel(threshold)})未満のため未確定`
-
-export const webhookModelLabel = (model: WebhookJob['model']): string => (model === null ? '—' : model)
 
 const JOB_LABELS: Readonly<Record<string, string>> = {
   queued: '処理待ち',
@@ -267,11 +270,49 @@ const FAILURE_STAGE_LABELS = {
   unknown: '段階不明'
 } as const satisfies Record<WebhookFailureStage, string>
 
+const EXTRACTION_HTTP_DETAIL_LABELS = {
+  credit_balance_too_low: 'クレジット残高不足',
+  insufficient_quota: '利用上限（クォータ）超過',
+  billing_error: '課金・請求設定エラー',
+  model_not_found: 'モデルが見つからない・非対応',
+  context_length_exceeded: '入力長・トークン上限超過',
+  invalid_api_key: 'APIキー不正',
+  content_filtered: 'コンテンツフィルタにより拒否',
+  invalid_request_error: 'リクエスト形式が不正',
+  authentication_error: '認証エラー',
+  permission_error: '権限エラー',
+  not_found_error: 'エンドポイントまたはリソース未検出',
+  request_too_large: 'リクエストサイズ上限超過',
+  rate_limit_error: 'レート制限超過',
+  api_error: 'API内部エラー',
+  overloaded_error: 'API過負荷'
+} as const satisfies Record<ExtractionHttpErrorDetail, string>
+
+// 任意の文字列で引くため、プロトタイプのキーに当たらない Map にする。
+const EXTRACTION_ERROR_LABELS = new Map<string, string>([
+  ['extraction_not_configured', 'イベント抽出APIが未設定'],
+  ['extraction_timeout', 'イベント抽出APIがタイムアウト'],
+  ['extraction_network_error', 'イベント抽出APIへの通信エラー'],
+  ['extraction_invalid_response', 'イベント抽出APIの応答が不正'],
+  ['extraction_missing_tool_result', 'イベント抽出APIがツール結果を返さず'],
+  ['extraction_invalid_evidence', '抽出根拠が原文と不一致'],
+  ['extraction_invalid_store', '抽出結果に未定義の店舗・キャラが含まれる'],
+  ['extraction_duplicate_candidate', '抽出候補が重複']
+])
+
 /**
- * 処理エラー（last_error）の表示。processing_failed:<段階>:<例外名> の形なら、コードはそのままに、失敗した段階の日本語を添える。
- * 抽出系の固有コードなど、ほかの値はそのまま出す。
+ * 処理エラー（last_error）の表示。コードはそのままに、日本語の説明を添える。
+ * processing_failed:<段階>:<例外名> は失敗した段階、抽出APIの HTTP エラーは状態コードと詳細、抽出系の固有コードはその意味。
+ * どれにも当たらない値はそのまま出す。
  */
 export const webhookLastErrorLabel = (lastError: string): string => {
   const failure = parseWebhookFailureCode(lastError)
-  return failure === null ? lastError : `${lastError}（${FAILURE_STAGE_LABELS[failure.stage]}で失敗）`
+  if (failure !== null) return `${lastError}（${FAILURE_STAGE_LABELS[failure.stage]}で失敗）`
+  const httpError = parseExtractionHttpErrorCode(lastError)
+  if (httpError !== null) {
+    const detail = httpError.detail === null ? '' : `: ${EXTRACTION_HTTP_DETAIL_LABELS[httpError.detail]}`
+    return `${lastError}（イベント抽出API HTTP ${httpError.status}${detail}）`
+  }
+  const extractionLabel = EXTRACTION_ERROR_LABELS.get(lastError)
+  return extractionLabel === undefined ? lastError : `${lastError}（${extractionLabel}）`
 }

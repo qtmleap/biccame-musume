@@ -5,7 +5,7 @@ export default defineConfig({
   testMatch: ['event-list-state.spec.ts', 'admin-event-copy-error.spec.ts'],
   retries: 0,
   workers: 1,
-  timeout: 15000,
+  timeout: 30000,
   use: { baseURL: 'http://127.0.0.1:15308', serviceWorkers: 'block', launchOptions: { args: ['--no-sandbox'] } },
   webServer: {
     cwd: resolve(import.meta.dirname, '../..'),

@@ -204,7 +204,7 @@ const buildFocusedPreview = (text: string, hits: readonly KeywordHit[]): string 
   return `…${text.slice(start).trimStart()}`
 }
 
-/** 一致したキーワードを太い赤字で強調表示する。 */
+/** 一致したキーワードを太い赤字で強調表示する。エラーや削除の赤と区別するため、リンクと同じ文字色を使う。 */
 const HighlightedPostPreview = ({ text, hits }: { text: string; hits: readonly KeywordHit[] }) => {
   const keywords = [...new Set(hits.map((hit) => hit.keyword))]
   if (keywords.length === 0) return <>{text}</>
@@ -221,7 +221,7 @@ const HighlightedPostPreview = ({ text, hits }: { text: string; hits: readonly K
     <>
       {snippet.split(pattern).map((part, index) =>
         keywordSet.has(part) ? (
-          <mark key={`${index}:${part}`} className='bg-transparent font-bold text-destructive'>
+          <mark key={`${index}:${part}`} className='bg-transparent font-semibold text-link-foreground'>
             {part}
           </mark>
         ) : (
@@ -300,7 +300,7 @@ export const WebhookJobCard = ({ job, characters, tentative, tentativeReason }: 
                 className='mix-blend-multiply scale-150 translate-y-[20%]'
               />
             )}
-            <AvatarFallback className='bg-brand/10 text-xs text-brand'>
+            <AvatarFallback className='bg-muted text-xs text-muted-foreground'>
               {(character === undefined ? job.post.screenName : accountLabel).slice(0, 1)}
             </AvatarFallback>
           </Avatar>

@@ -1,3 +1,5 @@
+import { limitBody } from '@api/middleware/body-limit'
+import { ipCheck } from '@api/middleware/ip-check'
 import type { Bindings, Variables } from '@api/types/bindings'
 import {
   PageViewQuerySchema,
@@ -5,15 +7,29 @@ import {
   TrackPageViewResponseSchema,
   TrackPageViewSchema
 } from '@biccame/shared/schemas/stats.dto'
-import { createRoute, OpenAPIHono } from '@hono/zod-openapi'
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import dayjs from 'dayjs'
 import timezone from 'dayjs/plugin/timezone'
 import utc from 'dayjs/plugin/utc'
+import { createMiddleware } from 'hono/factory'
+import { HTTPException } from 'hono/http-exception'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
 
+const MAX_BODY_BYTES = 2048
+const ErrorSchema = z.object({ message: z.string().nonempty() })
+
 const routes = new OpenAPIHono<{ Bindings: Bindings; Variables: Variables }>()
+
+/** ipCheck で検証した IP ごとに記録回数を制限する */
+const rateLimiter = createMiddleware<{ Bindings: Bindings; Variables: Variables }>(async (c, next) => {
+  const { success } = await c.env.RATE_LIMITER.limit({ key: `stats:${c.get('CLIENT_IP')}` })
+  if (!success) {
+    throw new HTTPException(429, { message: 'リクエストが多すぎます。時間をおいて再度お試しください。' })
+  }
+  await next()
+})
 
 /**
  * 今日の日付を取得（JST）
@@ -80,8 +96,11 @@ routes.openapi(
   createRoute({
     method: 'post',
     path: '/',
+    middleware: [ipCheck, rateLimiter, limitBody(MAX_BODY_BYTES)] as const,
     request: {
       body: {
+        // 必須にしないと、Content-Type の無いリクエストで本文の検証が省略される。
+        required: true,
         content: {
           'application/json': {
             schema: TrackPageViewSchema
@@ -97,19 +116,21 @@ routes.openapi(
           }
         },
         description: 'ページビュー記録成功'
-      }
+      },
+      403: { content: { 'application/json': { schema: ErrorSchema } }, description: 'クライアントIPを確認できない' },
+      413: { content: { 'application/json': { schema: ErrorSchema } }, description: '本文が上限を超過' },
+      429: { content: { 'application/json': { schema: ErrorSchema } }, description: 'レート制限エラー' }
     }
   }),
   async (c) => {
     const { path } = c.req.valid('json')
-    const ip = c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For') ?? 'unknown'
-    const userAgent = c.req.header('User-Agent') ?? 'unknown'
-    const userKey = await computeUserKey(ip, userAgent)
+    const userAgent = c.req.header('User-Agent')
+    const userKey = await computeUserKey(c.get('CLIENT_IP'), userAgent === undefined ? 'unknown' : userAgent)
     const dateKey = getTodayKey()
     const stub = c.env.STATS.get(c.env.STATS.idFromName('global'))
-    c.executionCtx.waitUntil(stub.increment({ path, dateKey, userKey }))
+    await stub.increment({ path, dateKey, userKey })
 
-    return c.json({ success: true })
+    return c.json({ success: true }, 200)
   }
 )
 

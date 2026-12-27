@@ -3,7 +3,7 @@ import type { Database } from 'bun:sqlite'
 import { createHash } from 'node:crypto'
 import { lstat, open, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ArchiveAccount, RowIndex } from './post-archive'
+import type { ArchiveAccount, RowIndex } from './post-archive-types'
 
 const schema = 1
 export type ReplayState = {
@@ -32,6 +32,11 @@ export async function archiveIndexKey(context: unknown, sourceUrl: string) {
   // Read the actual executing modules: fixes to normalization invalidate cached JSON automatically.
   const urls = new Set([sourceUrl, import.meta.url])
   if (new URL(sourceUrl).pathname.endsWith('.ts')) {
+    urls.add(new URL('./post-archive-pages.ts', sourceUrl).href)
+    urls.add(new URL('./post-archive-parser.ts', sourceUrl).href)
+    urls.add(new URL('./post-archive-scope.ts', sourceUrl).href)
+    // parser が使う asString などの正規化ヘルパーは types にある。
+    urls.add(new URL('./post-archive-types.ts', sourceUrl).href)
     urls.add(new URL('./timeline/utils/dayjs.ts', sourceUrl).href)
     urls.add(new URL('./timeline/endpoint.ts', sourceUrl).href)
   }

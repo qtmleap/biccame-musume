@@ -74,27 +74,27 @@ const EventGroupCard = ({ group, index, isAuthenticated, onDelete }: EventGroupC
           {/* アクション */}
           <div className='flex items-center justify-between mt-auto'>
             <div className='flex items-center gap-1'>
-              <Link to='/events/group/$id' params={{ id: group.uuid }}>
-                <Button size='sm' variant='outline' className='border-card-border'>
+              <Button size='sm' variant='outline' className='border-card-border' asChild>
+                <Link to='/events/group/$id' params={{ id: group.uuid }}>
                   <ExternalLink className='mr-1 size-3' />
                   詳細
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
             {isAuthenticated && (
               <div className='flex items-center gap-2'>
-                <Link to='/admin/event-groups/new' search={{ from: group.uuid }} aria-label='コピーして新規作成'>
-                  <Button size='sm' variant='outline' className='border-card-border'>
+                <Button size='sm' variant='outline' className='border-card-border' asChild>
+                  <Link to='/admin/event-groups/new' search={{ from: group.uuid }} aria-label='コピーして新規作成'>
                     <Copy className='mr-1 size-3' />
                     コピー
-                  </Button>
-                </Link>
-                <Link to='/admin/event-groups/$uuid/edit' params={{ uuid: group.uuid }}>
-                  <Button size='sm' variant='outline' className='border-card-border'>
+                  </Link>
+                </Button>
+                <Button size='sm' variant='outline' className='border-card-border' asChild>
+                  <Link to='/admin/event-groups/$uuid/edit' params={{ uuid: group.uuid }}>
                     <Pencil className='mr-1 size-3' />
                     編集
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button size='sm' variant='destructive'>

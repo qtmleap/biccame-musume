@@ -232,8 +232,8 @@ export const processSocialJob = async (
 
 export const exhaustSocialJob = async (env: Bindings, jobId: string) => {
   await env.DB.prepare(
-    "UPDATE social_post_jobs SET status='failed',last_error='retry_exhausted' WHERE id=? AND status='pending'"
+    "UPDATE social_post_jobs SET status='failed',last_error='retry_exhausted',lease_token=NULL,lease_until=NULL,updated_at=? WHERE id=? AND status='pending'"
   )
-    .bind(jobId)
+    .bind(dayjs().valueOf(), jobId)
     .run()
 }

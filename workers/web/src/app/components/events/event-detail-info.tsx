@@ -84,7 +84,7 @@ const EventStoresSection = ({ stores }: { stores: string[] }) => {
             const storeName = STORE_NAME_LABELS[storeKey as StoreKey] || storeKey
             return (
               <span key={storeKey} className='flex items-center gap-1'>
-                <Link to='/characters/$id' params={{ id: storeKey }} className='text-brand hover:underline'>
+                <Link to='/characters/$id' params={{ id: storeKey }} className='text-link-foreground hover:underline'>
                   {storeName}
                 </Link>
                 {index < stores.length - 1 && <span>、</span>}
@@ -118,7 +118,7 @@ const EventCharacterSection = ({ event }: { event: Event }) => {
                 key={character}
                 to='/characters/$id'
                 params={{ id: character }}
-                className='text-brand hover:underline'
+                className='text-link-foreground hover:underline'
               >
                 {CHARACTER_NAME_LABELS[character]}
               </Link>
@@ -184,7 +184,7 @@ const EventReferenceUrlsSection = ({ referenceUrls }: { referenceUrls?: EventDet
                 href={ref.url}
                 target='_blank'
                 rel='noopener noreferrer'
-                className='text-sm text-brand hover:underline'
+                className='text-sm text-link-foreground hover:underline'
               >
                 {REFERENCE_URL_TYPE_LABELS_LONG[ref.type]}
               </a>

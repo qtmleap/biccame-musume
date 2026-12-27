@@ -37,7 +37,7 @@ export const StoreInfoSection = ({ character }: StoreInfoSectionProps) => {
       <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-xl font-bold text-foreground'>店舗情報</h2>
         {visited && (
-          <Badge className='bg-brand/10 text-brand hover:bg-brand/10 border-transparent gap-1'>
+          <Badge className='bg-brand/10 text-link-foreground hover:bg-brand/10 border-transparent gap-1'>
             <MapPinCheck className='h-3 w-3' />
             訪問済み
           </Badge>

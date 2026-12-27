@@ -158,7 +158,7 @@ describe('詳細画面: 選択中の候補の状態と更新時刻で再実行�
     expect(buttonState(markup, REJUDGE_LABEL)).toBe('enabled')
   })
 
-  test('処理エラーの表示: 新しい形式はコードの後ろに失敗した段階の日本語を添える。旧形式や抽出系はそのまま', async () => {
+  test('処理エラーの表示: 既知の形式はコードの後ろに日本語を添える。旧形式や未知の値はそのまま', async () => {
     expect(webhookLastErrorLabel('processing_failed:detection:TypeError')).toBe(
       'processing_failed:detection:TypeError（Clef の判定で失敗）'
     )
@@ -167,14 +167,35 @@ describe('詳細画面: 選択中の候補の状態と更新時刻で再実行�
     )
     for (const value of [
       'processing_failed',
-      'extraction_not_configured',
       'retry_exhausted',
-      'processing_failed:other:Error'
+      'processing_failed:other:Error',
+      'extraction_http_400:unknown_detail'
     ]) {
       expect(webhookLastErrorLabel(value), value).toBe(value)
     }
     const markup = await renderDetail({ ...baseJob, status: 'failed', lastError: 'processing_failed:title:TypeError' })
     expect(markup).toContain('処理エラー: processing_failed:title:TypeError（タイトルの生成で失敗）')
+  })
+
+  test('処理エラーの表示: 抽出APIの HTTP エラーと抽出系の固有コードは日本語を添える', async () => {
+    for (const [value, description] of [
+      ['extraction_http_400', 'イベント抽出API HTTP 400'],
+      ['extraction_http_400:credit_balance_too_low', 'イベント抽出API HTTP 400: クレジット残高不足'],
+      ['extraction_http_400:invalid_request_error', 'イベント抽出API HTTP 400: リクエスト形式が不正'],
+      ['extraction_not_configured', 'イベント抽出APIが未設定'],
+      ['extraction_timeout', 'イベント抽出APIがタイムアウト'],
+      ['extraction_invalid_evidence', '抽出根拠が原文と不一致']
+    ]) {
+      expect(webhookLastErrorLabel(value), value).toBe(`${value}（${description}）`)
+    }
+    const markup = await renderDetail({
+      ...baseJob,
+      status: 'failed',
+      lastError: 'extraction_http_400:credit_balance_too_low'
+    })
+    expect(markup).toContain(
+      '処理エラー: extraction_http_400:credit_balance_too_low（イベント抽出API HTTP 400: クレジット残高不足）'
+    )
   })
 
   test('画面の配線: 選択中のジョブの updatedAt と現在時刻を、可否と確認の説明の両方に渡す', async () => {

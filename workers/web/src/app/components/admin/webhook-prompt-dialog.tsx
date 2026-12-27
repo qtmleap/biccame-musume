@@ -84,7 +84,9 @@ export const WebhookPromptRecord = ({ questionVersion, requests, source, definit
     {definition !== null &&
       (source === 'recorded' ? (
         <details className='border-t border-separator pt-3'>
-          <summary className='cursor-pointer text-sm font-medium text-brand'>このバージョンの定義を表示</summary>
+          <summary className='cursor-pointer text-sm font-medium text-link-foreground'>
+            このバージョンの定義を表示
+          </summary>
           <div className='mt-4'>
             <WebhookPromptDefinitionRecord definition={definition} />
           </div>
@@ -143,7 +145,7 @@ export const WebhookPromptDialog = ({
       <DialogTrigger asChild>
         <Button
           variant='ghost'
-          className='flex h-auto min-h-0 w-fit items-center justify-start px-0 py-0 text-brand underline underline-offset-4 hover:bg-transparent hover:text-brand/80 has-[>svg]:px-0'
+          className='flex h-auto min-h-0 w-fit items-center justify-start px-0 py-0 text-link-foreground underline underline-offset-4 hover:bg-transparent hover:text-link-foreground/80 has-[>svg]:px-0'
           aria-label='Clefのプロンプトを表示'
           title={
             questionVersion === null

@@ -1,4 +1,5 @@
 import { getPrisma } from '@api/db/prisma'
+import { isAllowedOrigin } from '@api/lib/allowed-origin'
 import { getToken, verifyToken } from '@api/lib/token'
 import { evaluateOnEventComplete, evaluateOnVisit } from '@api/services/badge/index'
 import { pushEarnedBadges } from '@api/services/badge-push'
@@ -30,6 +31,7 @@ import {
 } from '@biccame/shared/schemas/activity.dto'
 import type { StoreKey } from '@biccame/shared/schemas/store.dto'
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi'
+import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
 
 const routes = new OpenAPIHono<{ Bindings: Bindings; Variables: Variables }>()
@@ -284,7 +286,17 @@ routes.openapi(
 // OpenAPI スキーマには載せない素の Hono ルート。 verifyToken は Cookie の
 // session JWT を見るので、 ブラウザの `new WebSocket(...)` が同一オリジンで
 // 送る Cookie がそのまま使える。 UserPushDO に upgrade request を委譲する。
-routes.get('/me/ws', verifyToken, async (c) => {
+// WebSocket の接続要求は GET で CORS も効かないため、CSRF ミドルウェアでは守れない。
+// 他サイトから Cookie 付きで接続されないよう、ここで Origin を検証する。
+// ローカルは Tailscale 経由など任意のホスト名で開くため対象外とする。
+const checkWebSocketOrigin = createMiddleware<{ Bindings: Bindings; Variables: Variables }>(async (c, next) => {
+  if (c.env.ENVIRONMENT !== 'local' && !isAllowedOrigin(c.req.header('Origin'), c.env)) {
+    throw new HTTPException(403, { message: 'Forbidden' })
+  }
+  await next()
+})
+
+routes.get('/me/ws', checkWebSocketOrigin, verifyToken, async (c) => {
   const uid = getToken(c)
   const upgrade = c.req.header('Upgrade')
   if (upgrade?.toLowerCase() !== 'websocket') {

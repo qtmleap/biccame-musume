@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import {
+  exhaustSocialJob,
   processSocialJob,
   recoverSocialJobs,
   type SocialDependencies,
@@ -255,6 +256,40 @@ test('a multi-image job renders every image in order, sends them together once p
     expect(rendered).toEqual([0, 1, 2, 3])
     expect(sent).toHaveLength(1)
     expect(await status(failing.id)).toMatchObject({ status: 'sent', attempts: 2 })
+  } finally {
+    await mf.dispose()
+  }
+}, 60000)
+
+test('exhaustSocialJob fails a pending job, releases its lease and updates updated_at', async () => {
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      name: 'social-exhaust-test',
+      modules: true,
+      script: 'export default {}',
+      compatibilityDate: '2026-05-11',
+      d1Databases: ['DB']
+    })
+  )
+  try {
+    const env = await mf.getBindings<Bindings>()
+    await env.DB.exec(
+      (await readFile('prisma/migrations/20261011183749_social_post_jobs/migration.sql', 'utf8'))
+        .replace(/^--.*$/gm, '')
+        .replace(/\n/g, ' ')
+    )
+    await env.DB.prepare(`INSERT INTO social_post_jobs
+      (id,channel,key,snapshot_json,status,available_at,lease_token,lease_until,created_at,updated_at)
+      VALUES ('job','x','exhaust','{}','pending',0,'token',?,0,0)`)
+      .bind(dayjs().add(5, 'minute').valueOf())
+      .run()
+    const before = dayjs().valueOf()
+    await exhaustSocialJob(env, 'job')
+    const row = await env.DB.prepare(
+      "SELECT status,last_error,lease_token,lease_until,updated_at FROM social_post_jobs WHERE id='job'"
+    ).first<{ updated_at: number }>()
+    expect(row).toMatchObject({ status: 'failed', last_error: 'retry_exhausted', lease_token: null, lease_until: null })
+    expect(row?.updated_at).toBeGreaterThanOrEqual(before)
   } finally {
     await mf.dispose()
   }

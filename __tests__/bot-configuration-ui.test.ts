@@ -1,12 +1,15 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { type FieldThresholds, resolveFieldThresholds } from '@biccame/shared/event-detect/detection'
 import type { AdminBotStatus } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { toast } from 'sonner'
+import { ExtractionModelRow } from '@/components/admin/bot-extraction-model-row'
 import { BotManagement } from '@/components/admin/bot-management'
+import { EXTRACTION_MODEL_EMPTY_ERROR } from '@/components/admin/field-threshold-form'
 import {
   ADMIN_BOT_QUERY_KEY,
   useAdminBotConfiguration,
@@ -94,42 +97,97 @@ describe('Bot設定の成功表示', () => {
   })
 })
 
-test('保存は黒い既定色ではなくブランド色の塗りボタンを使う', async () => {
-  const markup = await renderSettings(discordStatus('valid'), true)
-  const saveButton = [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].find((match) =>
-    match[0].includes('>保存</button>')
-  )?.[0]
-  expect(saveButton).toBeDefined()
-  expect(saveButton).toContain('bg-brand')
-  expect(saveButton).toContain('text-brand-foreground')
-  expect(saveButton).not.toContain('bg-primary')
+const buttonsOf = (markup: string) =>
+  [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].map(([html]) => ({
+    html,
+    label: html.replace(/<[^>]*>/g, '').trim()
+  }))
+
+test('読み取り専用の画面には塗りの主ボタンが無く、送信テストと接続確認は枠線ボタンになる', async () => {
+  const buttons = buttonsOf(await renderSettings(discordStatus('valid'), true))
+  expect(buttons.map(({ label }) => label)).toEqual(['接続確認', '送信テスト', '編集'])
+  for (const { html, label } of buttons) {
+    expect(html, label).toContain('data-variant="outline"')
+    expect(html, label).toContain('border-card-border')
+    expect(html, label).not.toMatch(/(?<![\w:-])bg-(brand|primary)(?![\w/-])/)
+  }
 })
 
-test('送信テストは黒い既定色ではなくブランド色の塗りボタンを使う', async () => {
+test('設定は読み取り専用で開き、判定モデルを文字で表示して保存・キャンセルを出さない', async () => {
   const markup = await renderSettings(discordStatus('valid'), true)
-  const sendButton = [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].find((match) =>
-    match[0].includes('送信テスト')
-  )?.[0]
-  expect(sendButton).toBeDefined()
-  expect(sendButton).toContain('data-variant="default"')
-  expect(sendButton).toContain('bg-brand')
-  expect(sendButton).toContain('text-brand-foreground')
-  expect(sendButton).toContain('hover:bg-brand/90')
-  expect(sendButton).not.toContain('bg-primary')
+  expect(settingMarkup(markup, '判定モデル')).toBe('clef')
+  expect(markup).not.toContain('<input')
+  expect(markup).not.toContain('role="combobox"')
+  expect(markup).not.toContain('<footer')
+  expect(markup).not.toContain('保存')
+  expect(markup).not.toContain('キャンセル')
 })
 
-test('model selection stays in its row and unchanged save stays disabled in the footer', async () => {
+test('説明の文章を画面に出さない', async () => {
   const markup = await renderSettings(discordStatus('valid'), true)
-  const model = settingMarkup(markup, '判定モデル')
-  expect(model).toContain('role="combobox"')
-  expect(model).toContain('aria-label="判定モデル"')
-  expect(model).not.toContain('保存')
-  expect(markup).toMatch(/<footer[^>]*><button[^>]*disabled=""[^>]*>保存<\/button><\/footer>/)
-  expect(markup.indexOf('<footer')).toBeGreaterThan(markup.indexOf('受信履歴'))
-  expect(markup).not.toContain('保存しました')
+  for (const prose of [
+    'シークレットの値は表示しません',
+    'DISCORD_TOKEN',
+    '別機能です',
+    '正解率を保証しません',
+    '使うモデルIDです'
+  ])
+    expect(markup, prose).not.toContain(prose)
 })
 
-test('save stays visible and disabled before settings have loaded', async () => {
+test('抽出・タイトルモデルは読み取り専用で開き、プリセットもプリセット以外も保存済みのIDを文字で表示する', async () => {
+  for (const model of [DEFAULT_EXTRACTION_MODEL, 'claude-sonnet-5-7']) {
+    const markup = await renderSettings(discordStatus('valid'), true, model)
+    expect(settingMarkup(markup, '抽出・タイトルモデル')).toBe(model)
+    expect(markup.indexOf('抽出・タイトルモデル')).toBeGreaterThan(markup.indexOf('判定モデル'))
+    expect(markup.indexOf('抽出・タイトルモデル')).toBeLessThan(markup.indexOf('イベント判定の登録閾値'))
+  }
+})
+
+/** 「編集」を押した後の抽出・タイトルモデルの行。 */
+const renderEditingExtractionModel = (value: string, error?: string) =>
+  settingMarkup(
+    renderToStaticMarkup(
+      createElement(ExtractionModelRow, {
+        value,
+        customMode: false,
+        error,
+        editing: true,
+        disabled: false,
+        onChange: () => {}
+      })
+    ),
+    '抽出・タイトルモデル'
+  )
+
+test('編集中の抽出・タイトルモデルは、プリセットの保存値なら選択欄だけを出し、説明文や手入力欄は出さない', () => {
+  const row = renderEditingExtractionModel(DEFAULT_EXTRACTION_MODEL)
+  expect(row).toContain('role="combobox"')
+  expect(row).toContain('aria-label="抽出・タイトルモデル"')
+  expect(row).not.toContain('disabled=""')
+  expect(row).not.toContain('<input')
+  expect(row).not.toContain('<p ')
+})
+
+test('編集中の抽出・タイトルモデルは、プリセット以外の保存値なら手入力欄にそのIDを出す', () => {
+  const row = renderEditingExtractionModel('claude-sonnet-5-7')
+  const input = row?.match(/<input\b[^>]*>/)?.[0]
+  expect(input).toContain('aria-label="カスタム抽出・タイトルモデルID"')
+  expect(input).toContain('value="claude-sonnet-5-7"')
+  expect(input).toContain('aria-invalid="false"')
+  expect(input).not.toContain('aria-describedby')
+})
+
+test('抽出・タイトルモデルの不正な入力は、エラーを出して入力欄と関連付ける', () => {
+  const row = renderEditingExtractionModel('', EXTRACTION_MODEL_EMPTY_ERROR)
+  const input = row?.match(/<input\b[^>]*>/)?.[0]
+  expect(input).toContain('aria-invalid="true"')
+  expect(input).toContain('aria-describedby="extraction-model-error"')
+  expect(row).toContain('id="extraction-model-error" role="alert"')
+  expect(row).toContain(EXTRACTION_MODEL_EMPTY_ERROR)
+})
+
+test('設定を取得するまでは編集も保存もできない', async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const routeTree = createRootRoute({ component: BotManagement })
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/'] }) })
@@ -139,7 +197,7 @@ test('save stays visible and disabled before settings have loaded', async () => 
       createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router }))
     )
     expect(markup).toContain('設定を取得しています。')
-    expect(markup).toMatch(/<footer[^>]*><button[^>]*disabled=""[^>]*>保存<\/button><\/footer>/)
+    expect(buttonsOf(markup).map(({ label }) => label)).toEqual(['接続確認', '送信テスト'])
   } finally {
     queryClient.clear()
   }
@@ -159,6 +217,7 @@ test('model save uses the typed payload and updates cached model without stale r
       configured: true,
       queueConfigured: true,
       model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       eventThreshold: 0.9,
       ignoreThreshold: 0.5,
       choiceThreshold: 0.9,
@@ -180,6 +239,7 @@ test('model save uses the typed payload and updates cached model without stale r
   // 保存 API と同じく、応答は常に全項目（足りない項目は既定値）にする。
   const save = spyOn(client, 'saveAdminBotConfiguration').mockImplementation(async (body) => ({
     ...body,
+    extractionModel: body.extractionModel === undefined ? DEFAULT_EXTRACTION_MODEL : body.extractionModel,
     fieldThresholds: resolveFieldThresholds(body.thresholds.choiceThreshold, body.fieldThresholds)
   }))
   const read = spyOn(client, 'getAdminBotStatus').mockImplementation(async () => initial)
@@ -200,17 +260,22 @@ test('model save uses the typed payload and updates cached model without stale r
     if (captured.mutation === null) throw new Error('Configuration mutation unavailable')
     await captured.mutation.mutateAsync({
       model: 'clef-flash',
+      extractionModel: 'claude-sonnet-5-7',
       thresholds: editedEvent,
       fieldThresholds: editedThresholds
     })
     expect(save).toHaveBeenCalledWith({
       model: 'clef-flash',
+      extractionModel: 'claude-sonnet-5-7',
       thresholds: editedEvent,
       fieldThresholds: editedThresholds
     })
     expect(successToast).toHaveBeenCalledTimes(1)
     expect(successToast).toHaveBeenCalledWith('保存しました')
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.model).toBe('clef-flash')
+    expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.extractionModel).toBe(
+      'claude-sonnet-5-7'
+    )
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.fieldThresholds).toEqual(
       editedThresholds
     )
@@ -223,6 +288,9 @@ test('model save uses the typed payload and updates cached model without stale r
     expect(connection).toHaveBeenCalledTimes(1)
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.discord?.connection).toBe('connected')
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.model).toBe('clef-flash')
+    expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.extractionModel).toBe(
+      'claude-sonnet-5-7'
+    )
     // 接続確認の応答は保存前の古いしきい値を返す（KV の読み戻し）ため、画面にある保存値（3つと項目別）を引き継ぐ。
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.fieldThresholds).toEqual(
       editedThresholds
