@@ -35,8 +35,8 @@ const RARITY_STYLES: Record<BadgeRarity, { ring: string; chip: string }> = {
     chip: 'bg-status-upcoming text-status-upcoming-foreground'
   },
   epic: {
-    ring: 'ring-2 ring-favorite',
-    chip: 'bg-favorite text-favorite-foreground'
+    ring: 'ring-2 ring-badge-epic',
+    chip: 'bg-badge-epic text-badge-epic-foreground'
   },
   legendary: {
     ring: 'ring-2 ring-rank-gold',
@@ -104,10 +104,10 @@ export const BadgeCard = ({ badge, earnedAt, index }: BadgeCardProps) => {
           )}
         </div>
 
-        <div className='mt-1 text-center px-1 leading-tight'>
+        <div className='mt-1 w-full min-w-0 text-center px-1 leading-tight'>
           <div
             className={cn(
-              'font-bold text-xs md:text-sm truncate',
+              'font-bold text-xs md:text-sm line-clamp-2 break-words',
               earned ? 'text-foreground' : 'text-muted-foreground'
             )}
           >

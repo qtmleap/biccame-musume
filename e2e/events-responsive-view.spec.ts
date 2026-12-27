@@ -133,7 +133,7 @@ test('today position scrolls timetable and returns current JST month', async ({ 
   await page.getByRole('button', { name: '26/11', exact: true }).click()
   await page.getByRole('button', { name: '今日の位置へ', exact: true }).click()
   await expect.poll(() => region.evaluate((e) => e.scrollLeft)).toBe(608)
-  await expect(page.getByText('左右にスクロールして日付を確認できます', { exact: true })).toBeVisible()
+  await expect(region).toHaveAccessibleDescription('左右にスクロールして日付を確認できます')
 })
 for (const theme of ['light', 'dark'])
   for (const width of widths)
@@ -237,6 +237,8 @@ for (const theme of ['light', 'dark'])
     await themeCheck(page, theme)
     const links = page.locator('section .absolute.top-1 > a')
     await expect(links).toHaveCount(16)
+    // zinc-50 text in dark, zinc-900 text in light.
+    const foreground = theme === 'dark' ? [250, 250, 250] : [24, 24, 27]
     const evidence = []
     for (const link of await links.all()) {
       await link.hover()
@@ -280,15 +282,15 @@ for (const theme of ['light', 'dark'])
           ),
           outline: getComputedStyle(el).outlineStyle,
           background: getComputedStyle(bar).backgroundColor,
-          colors: [...bar.querySelectorAll('div span')].map((span) => getComputedStyle(span).color)
+          colors: [...bar.querySelectorAll('div span')].map((span) => over(getComputedStyle(span).color, '#fff'))
         }
       })
-      // Hover darkens the whole band with --gantt-foreground at 10% alpha, with no outline.
-      expect(measured.foreground).toEqual([24, 24, 27])
+      // Hover tints the whole band with --gantt-foreground (dark on light bands, light on dark bands) at 10% alpha, with no outline.
+      expect(measured.foreground).toEqual(foreground)
       expect(Math.abs(measured.overlayAlpha - 0.1)).toBeLessThanOrEqual(0.01)
       expect(measured.referenceDelta).toBeLessThanOrEqual(1)
       expect(measured.outline).toBe('none')
-      for (const color of measured.colors) expect(color).toBe('rgb(24, 24, 27)')
+      for (const color of measured.colors) expect(color).toEqual(foreground)
       evidence.push(measured)
     }
     await mkdir(scratch, { recursive: true })

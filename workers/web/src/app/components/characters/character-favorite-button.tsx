@@ -74,7 +74,8 @@ const FavoriteToggle = ({ characterId, characterName }: Omit<CharacterFavoriteBu
         <TooltipTrigger asChild>
           <Button
             size='sm'
-            variant='outline'
+            // outline は index.css のルールが背景と文字色を上書きするため、推し登録済みの配色には使わない
+            variant={favored ? 'default' : 'outline'}
             onClick={handleToggle}
             aria-pressed={favored}
             aria-label={favored ? 'お気に入り解除' : 'お気に入り登録'}
@@ -82,7 +83,7 @@ const FavoriteToggle = ({ characterId, characterName }: Omit<CharacterFavoriteBu
             className={cn(
               'h-8 w-8 p-0 rounded-full',
               favored
-                ? 'bg-favorite text-favorite-foreground hover:bg-favorite/90 hover:text-favorite-foreground border-transparent'
+                ? 'bg-favorite text-favorite-foreground hover:bg-favorite/90 hover:text-favorite-foreground'
                 : 'border-muted-foreground/30 text-muted-foreground hover:bg-favorite/10 hover:text-favorite hover:border-favorite/40'
             )}
           >

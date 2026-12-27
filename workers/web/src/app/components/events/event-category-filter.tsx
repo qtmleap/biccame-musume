@@ -6,17 +6,19 @@ import { EVENT_CATEGORY_LABELS, FILTER_LABELS } from '@/locales/app.content'
 
 /**
  * カテゴリチェックボックス色
+ * ui/checkbox の dark:data-[state=checked]:bg-primary に負けないよう、選択中の塗りは dark: も明示する
  */
 const CATEGORY_CHECKBOX_COLORS: Record<Event['category'], string> = {
   ackey:
-    'border-category-ackey-solid data-[state=checked]:bg-category-ackey-solid data-[state=checked]:border-category-ackey-solid',
+    'border-category-ackey-solid data-[state=checked]:bg-category-ackey-solid dark:data-[state=checked]:bg-category-ackey-solid data-[state=checked]:border-category-ackey-solid data-[state=checked]:text-zinc-950',
   acsta:
-    'border-category-acsta-solid data-[state=checked]:bg-category-acsta-solid data-[state=checked]:border-category-acsta-solid',
+    'border-category-acsta-solid data-[state=checked]:bg-category-acsta-solid dark:data-[state=checked]:bg-category-acsta-solid data-[state=checked]:border-category-acsta-solid',
   limited_card:
-    'border-category-limited-card-solid data-[state=checked]:bg-category-limited-card-solid data-[state=checked]:border-category-limited-card-solid',
+    'border-category-limited-card-solid data-[state=checked]:bg-category-limited-card-solid dark:data-[state=checked]:bg-category-limited-card-solid data-[state=checked]:border-category-limited-card-solid',
   regular_card:
-    'border-category-regular-card-solid data-[state=checked]:bg-category-regular-card-solid data-[state=checked]:border-category-regular-card-solid',
-  other: 'border-brand data-[state=checked]:bg-brand data-[state=checked]:border-brand'
+    'border-category-regular-card-solid data-[state=checked]:bg-category-regular-card-solid dark:data-[state=checked]:bg-category-regular-card-solid data-[state=checked]:border-category-regular-card-solid',
+  other:
+    'border-brand data-[state=checked]:bg-brand dark:data-[state=checked]:bg-brand data-[state=checked]:border-brand data-[state=checked]:text-brand-foreground'
 }
 
 /**

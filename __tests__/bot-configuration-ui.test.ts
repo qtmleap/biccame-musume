@@ -94,42 +94,39 @@ describe('Bot設定の成功表示', () => {
   })
 })
 
-test('保存は黒い既定色ではなくブランド色の塗りボタンを使う', async () => {
-  const markup = await renderSettings(discordStatus('valid'), true)
-  const saveButton = [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].find((match) =>
-    match[0].includes('>保存</button>')
-  )?.[0]
-  expect(saveButton).toBeDefined()
-  expect(saveButton).toContain('bg-brand')
-  expect(saveButton).toContain('text-brand-foreground')
-  expect(saveButton).not.toContain('bg-primary')
+const buttonsOf = (markup: string) =>
+  [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].map(([html]) => ({
+    html,
+    label: html.replace(/<[^>]*>/g, '').trim()
+  }))
+
+test('読み取り専用の画面には塗りの主ボタンが無く、送信テストと接続確認は枠線ボタンになる', async () => {
+  const buttons = buttonsOf(await renderSettings(discordStatus('valid'), true))
+  expect(buttons.map(({ label }) => label)).toEqual(['接続確認', '送信テスト', '編集'])
+  for (const { html, label } of buttons) {
+    expect(html, label).toContain('data-variant="outline"')
+    expect(html, label).toContain('border-card-border')
+    expect(html, label).not.toMatch(/(?<![\w:-])bg-(brand|primary)(?![\w/-])/)
+  }
 })
 
-test('送信テストは黒い既定色ではなくブランド色の塗りボタンを使う', async () => {
+test('設定は読み取り専用で開き、判定モデルを文字で表示して保存・キャンセルを出さない', async () => {
   const markup = await renderSettings(discordStatus('valid'), true)
-  const sendButton = [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].find((match) =>
-    match[0].includes('送信テスト')
-  )?.[0]
-  expect(sendButton).toBeDefined()
-  expect(sendButton).toContain('data-variant="default"')
-  expect(sendButton).toContain('bg-brand')
-  expect(sendButton).toContain('text-brand-foreground')
-  expect(sendButton).toContain('hover:bg-brand/90')
-  expect(sendButton).not.toContain('bg-primary')
+  expect(settingMarkup(markup, '判定モデル')).toBe('clef')
+  expect(markup).not.toContain('<input')
+  expect(markup).not.toContain('role="combobox"')
+  expect(markup).not.toContain('<footer')
+  expect(markup).not.toContain('保存')
+  expect(markup).not.toContain('キャンセル')
 })
 
-test('model selection stays in its row and unchanged save stays disabled in the footer', async () => {
+test('説明の文章を画面に出さない', async () => {
   const markup = await renderSettings(discordStatus('valid'), true)
-  const model = settingMarkup(markup, '判定モデル')
-  expect(model).toContain('role="combobox"')
-  expect(model).toContain('aria-label="判定モデル"')
-  expect(model).not.toContain('保存')
-  expect(markup).toMatch(/<footer[^>]*><button[^>]*disabled=""[^>]*>保存<\/button><\/footer>/)
-  expect(markup.indexOf('<footer')).toBeGreaterThan(markup.indexOf('受信履歴'))
-  expect(markup).not.toContain('保存しました')
+  for (const prose of ['シークレットの値は表示しません', 'DISCORD_TOKEN', '別機能です', '正解率を保証しません'])
+    expect(markup, prose).not.toContain(prose)
 })
 
-test('save stays visible and disabled before settings have loaded', async () => {
+test('設定を取得するまでは編集も保存もできない', async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const routeTree = createRootRoute({ component: BotManagement })
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: ['/'] }) })
@@ -139,7 +136,7 @@ test('save stays visible and disabled before settings have loaded', async () => 
       createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router }))
     )
     expect(markup).toContain('設定を取得しています。')
-    expect(markup).toMatch(/<footer[^>]*><button[^>]*disabled=""[^>]*>保存<\/button><\/footer>/)
+    expect(buttonsOf(markup).map(({ label }) => label)).toEqual(['接続確認', '送信テスト'])
   } finally {
     queryClient.clear()
   }
