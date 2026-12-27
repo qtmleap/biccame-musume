@@ -31,11 +31,9 @@ const EventGroupsContent = () => {
             <div className='flex justify-between'>
               <h1 className='text-2xl font-bold text-foreground'>イベントグループ管理</h1>
               {isAuthenticated && (
-                <Link to='/admin/event-groups/new'>
-                  <Button size='sm' className='bg-brand hover:bg-brand/90 text-brand-foreground'>
-                    新規作成
-                  </Button>
-                </Link>
+                <Button size='sm' className='bg-brand hover:bg-brand/90 text-brand-foreground' asChild>
+                  <Link to='/admin/event-groups/new'>新規作成</Link>
+                </Button>
               )}
             </div>
             <p className='mt-2 text-sm text-muted-foreground md:text-base'>

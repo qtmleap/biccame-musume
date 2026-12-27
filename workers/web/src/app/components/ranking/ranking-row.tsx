@@ -60,7 +60,7 @@ export const RankingRow = ({ character, rank, index, maxVote, rotation }: CardPr
             params={{ id: character.id }}
             className='flex items-center gap-3 flex-1 min-w-0 group rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand'
           >
-            <div className='relative bg-page-bg rounded-full h-14 w-14 flex items-center justify-center overflow-hidden shrink-0'>
+            <div className='relative bg-page-bg dark:bg-foreground rounded-full h-14 w-14 flex items-center justify-center overflow-hidden shrink-0'>
               <img
                 src={character.character?.image_url}
                 alt={character.character?.name || ''}

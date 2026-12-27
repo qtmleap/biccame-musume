@@ -35,11 +35,9 @@ const EventsContent = () => {
             <div className='flex justify-between'>
               <h1 className='text-2xl font-bold text-foreground'>イベント管理</h1>
               {isAuthenticated && (
-                <Link to='/admin/events/new'>
-                  <Button size='sm' className='bg-brand hover:bg-brand/90 text-brand-foreground'>
-                    新規作成
-                  </Button>
-                </Link>
+                <Button size='sm' className='bg-brand hover:bg-brand/90 text-brand-foreground' asChild>
+                  <Link to='/admin/events/new'>新規作成</Link>
+                </Button>
               )}
             </div>
             <p className='mt-2 text-sm text-muted-foreground md:text-base'>アクキー配布などのイベントを登録・管理</p>

@@ -99,27 +99,27 @@ export const EventCard = ({ event, index, onDelete, isAuthenticated }: EventCard
           {/* アクション */}
           <div className='flex items-center justify-between mt-auto'>
             <div className='flex items-center gap-1'>
-              <Link to='/events/$uuid' params={{ uuid: event.uuid }}>
-                <Button size='sm' variant='outline' className='border-card-border'>
+              <Button size='sm' variant='outline' className='border-card-border' asChild>
+                <Link to='/events/$uuid' params={{ uuid: event.uuid }}>
                   <ExternalLink className='mr-1 size-3' />
                   詳細
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
             {isAuthenticated && (
               <div className='flex items-center gap-2'>
-                <Link to='/admin/events/new' search={{ from: event.uuid }} aria-label='コピーして新規作成'>
-                  <Button size='sm' variant='outline' className='border-card-border'>
+                <Button size='sm' variant='outline' className='border-card-border' asChild>
+                  <Link to='/admin/events/new' search={{ from: event.uuid }} aria-label='コピーして新規作成'>
                     <Copy className='mr-1 size-3' />
                     コピー
-                  </Button>
-                </Link>
-                <Link to='/admin/events/$uuid/edit' params={{ uuid: event.uuid }}>
-                  <Button size='sm' variant='outline' className='border-card-border'>
+                  </Link>
+                </Button>
+                <Button size='sm' variant='outline' className='border-card-border' asChild>
+                  <Link to='/admin/events/$uuid/edit' params={{ uuid: event.uuid }}>
                     <Pencil className='mr-1 size-3' />
                     編集
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button size='sm' variant='destructive'>

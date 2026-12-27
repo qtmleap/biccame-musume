@@ -1,7 +1,11 @@
+import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { UpdateOverlay, type UpdateOverlayStatus } from '@/components/pwa/update-overlay'
+import { Button } from '@/components/ui/button'
 import { clearAllCaches } from '@/lib/pwa-cache'
+
+const UPDATE_TOAST_ID = 'pwa-update-prompt'
 
 let dispatchUpdate: (() => void) | null = null
 let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null = null
@@ -16,22 +20,35 @@ export const setUpdateServiceWorker = (fn: (reloadPage?: boolean) => Promise<voi
 
 export const showUpdatePrompt = () => {
   toast('新しいバージョンが利用可能です', {
-    id: 'pwa-update-prompt',
-    description: 'ページを更新すると最新版に切り替わります',
+    id: UPDATE_TOAST_ID,
+    description: '更新すると最新版に切り替わります',
     duration: Number.POSITIVE_INFINITY,
-    action: {
-      label: '更新',
-      onClick: triggerUpdate
-    },
-    actionButtonStyle: {
-      background: 'oklch(59.2% 0.249 0.584)',
-      color: 'white'
-    },
+    action: (
+      <div className='ml-auto flex shrink-0 items-center gap-1'>
+        <Button
+          type='button'
+          size='sm'
+          className='min-h-9 bg-brand text-brand-foreground hover:bg-brand/90'
+          onClick={triggerUpdate}
+        >
+          更新
+        </Button>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          aria-label='閉じる'
+          className='text-muted-foreground'
+          onClick={() => toast.dismiss(UPDATE_TOAST_ID)}
+        >
+          <X aria-hidden='true' />
+        </Button>
+      </div>
+    ),
     classNames: {
       toast: '!bg-card !border-card !rounded-xl !shadow-lg',
       title: '!text-foreground !text-sm !font-medium',
-      description: '!text-muted-foreground !text-xs',
-      actionButton: 'hover:!brightness-110'
+      description: '!text-muted-foreground !text-xs'
     }
   })
 }
@@ -46,7 +63,7 @@ export const UpdatePrompt = () => {
     dispatchUpdate = () => {
       setStatus('clearing')
       setOpen(true)
-      toast.dismiss('pwa-update-prompt')
+      toast.dismiss(UPDATE_TOAST_ID)
 
       const wait = (ms: number) => new Promise<void>((res) => window.setTimeout(res, ms))
 

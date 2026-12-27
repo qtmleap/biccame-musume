@@ -28,7 +28,7 @@ const BadgesContent = () => {
         >
           <h1 className='text-2xl font-bold text-foreground mb-4'>バッジコレクション</h1>
           <div
-            className='font-numeric font-black tabular-nums text-rank-gold leading-none text-5xl md:text-6xl'
+            className='font-numeric font-black tabular-nums text-amber-700 dark:text-amber-400 leading-none text-5xl md:text-6xl'
             style={{ letterSpacing: '-0.06em' }}
           >
             {earnedCount}

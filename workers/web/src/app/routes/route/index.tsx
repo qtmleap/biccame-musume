@@ -176,17 +176,6 @@ const RouteCalculator = () => {
     [selectedStores]
   )
 
-  const inputExplanation =
-    selectedStores.length === 0
-      ? 'まず店舗を2〜5件選択してください。'
-      : selectedStores.length === 1
-        ? 'あと1店舗選択してください（現在1件）。'
-        : hasInvalidStation
-          ? '利用駅が未設定の店舗があります。各店舗の利用駅を確認してください。'
-          : isCalculating
-            ? '訪問順を計算しています。'
-            : '利用駅を確認したら、訪問順を計算できます。'
-
   return (
     <div className='mx-auto max-w-3xl space-y-6 px-4 py-2 text-foreground md:py-4 md:px-8'>
       <h1 className='flex items-center gap-2 text-xl font-bold'>
@@ -195,19 +184,6 @@ const RouteCalculator = () => {
       </h1>
 
       <section aria-label='ルート計算の入力' className='space-y-4'>
-        <ol aria-label='ルート計算の手順' className='grid gap-3 rounded-lg border bg-card p-4 text-sm sm:grid-cols-3'>
-          {['店舗を2〜5件選択', '利用駅を確認', '訪問順を計算'].map((step, index) => (
-            <li key={step} className='flex items-start gap-2'>
-              <span
-                className='flex size-6 shrink-0 items-center justify-center rounded-full border text-xs'
-                aria-hidden='true'
-              >
-                {index + 1}
-              </span>
-              <span className='pt-0.5 font-medium'>{step}</span>
-            </li>
-          ))}
-        </ol>
         <StoreSelect stores={unselectedStores} onSelect={handleAddStore} disabled={selectedStores.length >= 5} />
 
         <SelectedStoreList
@@ -217,31 +193,25 @@ const RouteCalculator = () => {
           onClearAll={handleClearAll}
         />
 
-        <p id='route-input-explanation' role='status' className='text-sm'>
-          {inputExplanation}
-        </p>
-        <Button
-          aria-describedby='route-input-explanation route-reference-explanation'
-          variant='outline'
-          className='w-full'
-          disabled={selectedStores.length < 2 || isCalculating || hasInvalidStation}
-          onClick={handleCalculate}
-        >
-          {isCalculating ? (
-            <>
-              <Loader2 className='size-4 animate-spin' />
-              探索中...
-            </>
-          ) : (
-            <>
-              <MapPin className='size-4' />
-              訪問順を計算
-            </>
-          )}
-        </Button>
-        <p id='route-reference-explanation' className='text-sm text-muted-foreground'>
-          店舗間の直線距離を基準に訪問順を計算します。計算時に取得するAIによる参考経路は、交通機関での最短経路を保証するものではありません。外部経路検索で確認してください。
-        </p>
+        <div className='flex justify-center'>
+          <Button
+            className='w-full bg-brand text-brand-foreground hover:bg-brand/90 sm:w-auto sm:min-w-48'
+            disabled={selectedStores.length < 2 || isCalculating || hasInvalidStation}
+            onClick={handleCalculate}
+          >
+            {isCalculating ? (
+              <>
+                <Loader2 className='size-4 animate-spin' />
+                探索中...
+              </>
+            ) : (
+              <>
+                <MapPin className='size-4' />
+                訪問順を計算
+              </>
+            )}
+          </Button>
+        </div>
       </section>
 
       {result && <RouteResultCard result={result} />}
