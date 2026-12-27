@@ -3,12 +3,18 @@ import { ClefModelSchema } from '@biccame/shared/event-detect/clef'
 import { resolveFieldThresholds, StoredFieldThresholdsSchema } from '@biccame/shared/event-detect/detection'
 import { DEFAULT_ITEM_COUNT_THRESHOLD } from '@biccame/shared/event-detect/extraction'
 import { EventThresholdsSchema } from '@biccame/shared/schemas/admin-bot.dto'
+import {
+  DEFAULT_EXTRACTION_MODEL,
+  type ExtractionModel,
+  ExtractionModelSchema
+} from '@biccame/shared/schemas/webhook.dto'
 import { z } from 'zod'
 
 const ProbabilitySchema = z.coerce.number().min(0).max(1)
 const ConfigSchema = z
   .object({
     model: ClefModelSchema.default('clef'),
+    extractionModel: ExtractionModelSchema.default(DEFAULT_EXTRACTION_MODEL),
     eventThreshold: ProbabilitySchema.positive().default(0.9),
     ignoreThreshold: ProbabilitySchema.default(0.5),
     choiceThreshold: ProbabilitySchema.positive().default(0.9),
@@ -18,6 +24,8 @@ const ConfigSchema = z
   .refine((value) => value.ignoreThreshold < value.eventThreshold)
 
 export const EVENT_DETECTION_MODEL_KEY = 'settings:event-detection:model'
+/** 配布物の抽出とタイトル生成に使う Claude モデルの保存先。保存されていれば環境変数より優先する。 */
+export const EVENT_EXTRACTION_MODEL_KEY = 'settings:event-detection:extraction-model'
 /** 項目別しきい値（保存した値の JSON。旧 8 項目は必須、後から足した 4 項目は任意）の保存先。モデルのキーとは別に持つ。 */
 export const EVENT_DETECTION_FIELD_THRESHOLDS_KEY = 'settings:event-detection:field-thresholds'
 /** 登録・必須項目の選択・対象外の3つのしきい値（JSON）の保存先。保存されていれば環境変数より優先する。 */
@@ -32,11 +40,31 @@ const parseJson = (text: string): unknown => {
   }
 }
 
+/** 有効な保存値を環境変数より優先する。壊れた保存値は内容を出さず、環境変数の値に戻す。 */
+const extractionModelCandidate = (env: Bindings, stored: string | null): string | undefined => {
+  const parsed = ExtractionModelSchema.safeParse(stored)
+  if (stored !== null && !parsed.success) {
+    console.warn('Invalid stored event extraction model; using environment configuration')
+  }
+  return parsed.success ? parsed.data : env.EVENT_EXTRACTION_MODEL
+}
+
+/** 抽出モデルだけを読む（保存済みの判定から再開した候補のタイトル生成と、抽出モデルを送らない保存で使う）。 */
+export const resolveExtractionModel = async (env: Bindings): Promise<ExtractionModel> => {
+  const stored = await env.BICCAME_MUSUME_EVENTS.get(EVENT_EXTRACTION_MODEL_KEY, 'text')
+  const result = ExtractionModelSchema.default(DEFAULT_EXTRACTION_MODEL).safeParse(
+    extractionModelCandidate(env, stored)
+  )
+  if (!result.success) throw new Error('Invalid event detection configuration')
+  return result.data
+}
+
 export const detectionConfiguration = async (env: Bindings) => {
-  const [stored, storedThresholds, storedEventThresholds] = await Promise.all([
+  const [stored, storedThresholds, storedEventThresholds, storedExtractionModel] = await Promise.all([
     env.BICCAME_MUSUME_EVENTS.get(EVENT_DETECTION_MODEL_KEY, 'text'),
     env.BICCAME_MUSUME_EVENTS.get(EVENT_DETECTION_FIELD_THRESHOLDS_KEY, 'text'),
-    env.BICCAME_MUSUME_EVENTS.get(EVENT_DETECTION_THRESHOLDS_KEY, 'text')
+    env.BICCAME_MUSUME_EVENTS.get(EVENT_DETECTION_THRESHOLDS_KEY, 'text'),
+    env.BICCAME_MUSUME_EVENTS.get(EVENT_EXTRACTION_MODEL_KEY, 'text')
   ])
   const model = ClefModelSchema.safeParse(stored)
   if (stored !== null && !model.success) {
@@ -50,6 +78,7 @@ export const detectionConfiguration = async (env: Bindings) => {
   }
   const parsed = ConfigSchema.safeParse({
     model: model.success ? model.data : env.EVENT_DETECTION_MODEL,
+    extractionModel: extractionModelCandidate(env, storedExtractionModel),
     eventThreshold: eventThresholds?.success ? eventThresholds.data.eventThreshold : env.EVENT_DETECTION_THRESHOLD,
     ignoreThreshold: eventThresholds?.success
       ? eventThresholds.data.ignoreThreshold

@@ -21,12 +21,12 @@ const CharacterDetailPage = ({ id }: { id: string }) => {
       <div className='min-h-screen flex items-center justify-center'>
         <div className='text-center'>
           <p className='text-destructive mb-4'>キャラクターが見つかりませんでした</p>
-          <Link to='/characters'>
-            <Button variant='outline'>
+          <Button variant='outline' asChild>
+            <Link to='/characters'>
               <ArrowLeft className='h-4 w-4 mr-2' />
               一覧に戻る
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
     )

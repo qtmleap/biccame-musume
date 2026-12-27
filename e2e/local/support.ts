@@ -10,7 +10,7 @@ export const screens = [
   ['/characters', 'ビッカメ娘一覧', 'heading'],
   ['/contact', 'お問い合わせ', 'heading'],
   ['/calendar', '2026年10月', 'button'],
-  ['/location', 'Google Maps APIキーが設定されていません', 'text'],
+  ['/location', '現在マップを表示できません。', 'text'],
   ['/me', '開催中・開催予定のイベント', 'heading'],
   ['/events/00000000-0000-4000-8000-000000000000', events[0].title, 'heading']
 ] as const

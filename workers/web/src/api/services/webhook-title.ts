@@ -12,15 +12,16 @@ import {
   validateTitle
 } from '@biccame/shared/event-detect/title'
 import type { StoreKey } from '@biccame/shared/schemas/store.dto'
+import { DEFAULT_EXTRACTION_MODEL, type ExtractionModel } from '@biccame/shared/schemas/webhook.dto'
 import { z } from 'zod'
 
-// 登録候補のイベントのタイトルを Claude Haiku に付けさせる（自動登録するものと、重複などで保留になるもの）。
+// 登録候補のイベントのタイトルを Claude に付けさせる（自動登録するものと、重複などで保留になるもの）。
 // 命名の指示・手本の作り方・検査は shared（event-detect/title.ts）。ここは D1 から手本を取り、モデルを呼び、出力を受けるまで。
 // 呼び方は CLI（scripts/lib/event-detect/judge.ts の callTool）と同じ Anthropic Messages の形（scripts は import しない）。
 // どこで失敗しても例外にはせず { ok: false } を返す（呼び出し側は今の形のタイトルのまま登録する）。
 
-/** タイトル用のモデル。差し替えるときはここだけ変える */
-export const TITLE_MODEL = 'claude-haiku-5-5'
+/** タイトル用のモデルの既定値。通常は抽出と同じ設定値を options.model で受け取る */
+export const TITLE_MODEL: ExtractionModel = DEFAULT_EXTRACTION_MODEL
 
 /** 呼び出しの時間の上限（ミリ秒）。再試行はしない（失敗は今の形のタイトルに戻し、キューの再試行に任せる） */
 export const TITLE_TIMEOUT_MS = 20_000
@@ -107,7 +108,7 @@ const failure = (reason: string): GeneratedTitle => {
 const generate = async (
   env: Bindings,
   input: TitleInput,
-  options: { timeoutMs: number; fetcher: TitleFetcher }
+  options: { model: ExtractionModel; timeoutMs: number; fetcher: TitleFetcher }
 ): Promise<GeneratedTitle> => {
   const baseUrl = env.ANTHROPIC_BASE_URL
   const token = env.ANTHROPIC_AUTH_TOKEN
@@ -140,7 +141,7 @@ const generate = async (
       'x-api-key': token
     },
     body: JSON.stringify({
-      model: TITLE_MODEL,
+      model: options.model,
       max_tokens: TITLE_MAX_TOKENS,
       system,
       messages: [{ role: 'user', content: user }],
@@ -173,9 +174,10 @@ const generate = async (
 export const generateEventTitle = async (
   env: Bindings,
   input: TitleInput,
-  options: { timeoutMs?: number; fetcher?: TitleFetcher } = {}
+  options: { model?: ExtractionModel; timeoutMs?: number; fetcher?: TitleFetcher } = {}
 ): Promise<GeneratedTitle> =>
   generate(env, input, {
+    model: options.model === undefined ? TITLE_MODEL : options.model,
     timeoutMs: options.timeoutMs === undefined ? TITLE_TIMEOUT_MS : options.timeoutMs,
     fetcher: options.fetcher === undefined ? defaultFetcher : options.fetcher
   }).catch(() =>

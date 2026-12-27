@@ -2,9 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { answerQuestionKeys } from '@biccame/shared/event-detect/answer-view'
 import { FIELD_THRESHOLD_KEYS, type FieldThresholds } from '@biccame/shared/event-detect/detection'
 import { AdminBotConfigurationRequestSchema, type EventThresholds } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import {
   botConfigurationForm,
   EDITABLE_FIELD_THRESHOLD_KEYS,
+  EXTRACTION_MODEL_EMPTY_ERROR,
+  EXTRACTION_MODEL_FORMAT_ERROR,
+  extractionModelInputError,
   fieldThresholdInputValue,
   THRESHOLD_EMPTY_ERROR,
   THRESHOLD_RANGE_ERROR,
@@ -12,6 +16,7 @@ import {
 } from '@/components/admin/field-threshold-form'
 
 // 項目別のしきい値 12 項目の編集（入力・変更検知・保存可否・エラー・保存リクエストの形）。field-threshold-form.test.ts から分けた。
+// 抽出・タイトルモデルの入力検証と変更検知もここで確認する。
 // 項目ごとに値を変えて、キーの取り違えを検出できるようにする。
 const saved: FieldThresholds = {
   status: 0.8,
@@ -31,6 +36,8 @@ const savedEvent: EventThresholds = { eventThreshold: 0.9, ignoreThreshold: 0.5,
 const base = {
   savedModel: 'clef',
   selectedModel: null,
+  savedExtractionModel: DEFAULT_EXTRACTION_MODEL,
+  extractionModelDraft: null,
   savedEventThresholds: savedEvent,
   savedThresholds: saved,
   drafts: {},
@@ -108,5 +115,89 @@ describe('店舗・娘とその確認、入金・チャージ額も、他の項�
     expect(AdminBotConfigurationRequestSchema.safeParse({ ...oldClient, fieldThresholds: withoutStatus }).success).toBe(
       false
     )
+  })
+})
+
+// 正しくない形式の ID。空白・制御文字の混入、先頭の記号、全角、101文字。
+const invalidModelIds = [
+  'claude sonnet',
+  'claude\u0000sonnet',
+  'claude\nsonnet',
+  'claude\u007fsonnet',
+  '-claude',
+  '__custom__',
+  'ｃｌａｕｄｅ',
+  `a${'b'.repeat(100)}`
+]
+
+describe('extractionModelInputError', () => {
+  test('正しいIDは null（前後の空白は無視し、100文字まで通す）', () => {
+    for (const text of [
+      'claude-sonnet-5-6',
+      'claude-sonnet-5-7',
+      ' claude-haiku-5-5 ',
+      'anthropic/claude.opus_5:latest',
+      'a'.repeat(100)
+    ])
+      expect(extractionModelInputError(text), JSON.stringify(text)).toBeNull()
+  })
+
+  test('空・空白だけは未入力、それ以外の不正は形式のエラー', () => {
+    for (const text of ['', '   ']) expect(extractionModelInputError(text)).toBe(EXTRACTION_MODEL_EMPTY_ERROR)
+    for (const text of invalidModelIds)
+      expect(extractionModelInputError(text), JSON.stringify(text)).toBe(EXTRACTION_MODEL_FORMAT_ERROR)
+  })
+})
+
+describe('botConfigurationForm: 抽出・タイトルモデル', () => {
+  test('未編集なら保存済みの値を送り、保存は無効', () => {
+    const form = botConfigurationForm({ ...base, savedExtractionModel: 'claude-sonnet-5-7' })
+    expect(form.request?.extractionModel).toBe('claude-sonnet-5-7')
+    expect(form.extractionModelError).toBeUndefined()
+    expect(form.canSave).toBe(false)
+  })
+
+  test('プリセットの変更と手入力のIDは保存が有効になり、そのIDを送る', () => {
+    for (const text of ['claude-haiku-5-5', 'claude-sonnet-5-7']) {
+      const form = botConfigurationForm({ ...base, extractionModelDraft: text })
+      expect(form.canSave, text).toBe(true)
+      expect(form.request?.extractionModel, text).toBe(text)
+      expect(form.extractionModelError, text).toBeUndefined()
+      expect(AdminBotConfigurationRequestSchema.safeParse(form.request).success, text).toBe(true)
+    }
+    expect(botConfigurationForm({ ...base, extractionModelDraft: 'claude-haiku-5-5', busy: true }).canSave).toBe(false)
+  })
+
+  test('前後の空白を除くと保存済みと同じなら、変更扱いにしない', () => {
+    const form = botConfigurationForm({ ...base, extractionModelDraft: `  ${DEFAULT_EXTRACTION_MODEL} ` })
+    expect(form.request?.extractionModel).toBe(DEFAULT_EXTRACTION_MODEL)
+    expect(form.canSave).toBe(false)
+  })
+
+  test('不正な入力はエラーになり、他の変更があっても保存できず body は作らない', () => {
+    for (const text of ['', ...invalidModelIds]) {
+      const form = botConfigurationForm({ ...base, extractionModelDraft: text, drafts: { status: '70' } })
+      expect(form.extractionModelError, JSON.stringify(text)).toBe(
+        text === '' ? EXTRACTION_MODEL_EMPTY_ERROR : EXTRACTION_MODEL_FORMAT_ERROR
+      )
+      expect(form.canSave, JSON.stringify(text)).toBe(false)
+      expect(form.request, JSON.stringify(text)).toBeNull()
+    }
+  })
+
+  test('しきい値だけが不正なときは、抽出モデルのエラーを持たない', () => {
+    const form = botConfigurationForm({ ...base, extractionModelDraft: 'claude-opus-5-6', drafts: { status: '' } })
+    expect(form.errors).toEqual({ status: THRESHOLD_EMPTY_ERROR })
+    expect(form.extractionModelError).toBeUndefined()
+    expect(form.request).toBeNull()
+  })
+
+  test('保存済みの抽出モデルが未取得なら保存できない', () => {
+    const form = botConfigurationForm({
+      ...base,
+      savedExtractionModel: undefined,
+      extractionModelDraft: 'claude-haiku-5-5'
+    })
+    expect(form).toEqual({ errors: {}, request: null, canSave: false })
   })
 })

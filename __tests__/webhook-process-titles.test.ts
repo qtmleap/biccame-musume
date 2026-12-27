@@ -1,6 +1,10 @@
 import { expect, spyOn, test } from 'bun:test'
 import { resolveWebhookJob } from '@api/services/webhook-admin'
+import { EVENT_EXTRACTION_MODEL_KEY } from '@api/services/webhook-config'
+import { insertWebhookJob } from '@api/services/webhook-jobs'
+import * as webhookProcessing from '@api/services/webhook-process'
 import { TITLE_MAX_TOKENS, TITLE_MODEL } from '@api/services/webhook-title'
+import type { DetectPost } from '@biccame/shared/event-detect/post'
 import { titleSystem } from '@biccame/shared/event-detect/title'
 import {
   DEFAULT_TITLE,
@@ -159,7 +163,7 @@ test('the title request has the right URL, headers, model and tool, and carries 
     expect(call.headers['x-api-key']).toBe(TITLE_TOKEN)
     // モデル・トークン上限・answer ツール・tool_choice（CLI の callTool と同じ形）
     expect(call.body.model).toBe(TITLE_MODEL)
-    expect(TITLE_MODEL).toBe('claude-haiku-5-5')
+    expect(TITLE_MODEL).toBe('claude-sonnet-5-6')
     expect(call.body.max_tokens).toBe(TITLE_MAX_TOKENS)
     expect(call.body.tool_choice).toEqual({ type: 'auto' })
     expect(call.body.tools).toEqual([
@@ -201,6 +205,51 @@ test('the title request has the right URL, headers, model and tool, and carries 
     expect(message.content).toContain('この配布物の題だけを付ける')
     expect(message.content).toContain('）: アキバたん 限定名刺配布\n')
     expect(message.content).not.toContain('事前に抽出したものはありません')
+  } finally {
+    await harness.dispose()
+  }
+}, 60000)
+
+test('the extraction model saved in KV is sent for both extraction and title generation, and a resumed candidate reads it again', async () => {
+  const harness = await titleHarness('webhook-title-extraction-model-test')
+  try {
+    const { env, ai, postOf } = harness
+    const extractionModels: unknown[] = []
+    // 抽出も本番の関数を通し、通信だけを差し替える（共通の processWebhookJob は抽出結果を固定する）。
+    const process = (post: DetectPost) =>
+      webhookProcessing.processWebhookJob(env, post.id, {
+        titleFetcher: ai.fetcher,
+        extractionFetcher: async (_url, init) => {
+          extractionModels.push(JSON.parse(String(init.body)).model)
+          return toolReply({
+            events: [{ item: DEFAULT_TITLE, stores: ['akiba'], characterIds: [], evidence: [post.text] }]
+          })
+        }
+      })
+    await env.BICCAME_MUSUME_EVENTS.put(EVENT_EXTRACTION_MODEL_KEY, 'claude-opus-5-6')
+    const post = postOf(12)
+    await insertWebhookJob(env, post)
+    await process(post)
+    expect(extractionModels).toEqual(['claude-opus-5-6'])
+    expect(ai.titles.map((call) => call.body.model)).toEqual(['claude-opus-5-6'])
+    expect(ai.clefCalls).toHaveLength(1)
+
+    // 判定（result_json）の保存後、登録前に失敗した候補を再開する。抽出と判定はやり直さず、タイトルにはその時点の設定を使う。
+    await env.DB.prepare('DELETE FROM events').run()
+    const resumed = await env.DB.prepare(
+      "UPDATE webhook_event_candidates SET status='failed',event_id=NULL,semantic_key=NULL WHERE post_id=? AND result_json IS NOT NULL"
+    )
+      .bind(post.id)
+      .run()
+    expect(resumed.meta.changes).toBe(1)
+    await env.DB.prepare("UPDATE webhook_event_jobs SET status='failed',event_id=NULL WHERE post_id=?")
+      .bind(post.id)
+      .run()
+    await env.BICCAME_MUSUME_EVENTS.put(EVENT_EXTRACTION_MODEL_KEY, 'claude-haiku-5-5')
+    await process(post)
+    expect(extractionModels).toHaveLength(1)
+    expect(ai.clefCalls).toHaveLength(1)
+    expect(ai.titles.map((call) => call.body.model)).toEqual(['claude-opus-5-6', 'claude-haiku-5-5'])
   } finally {
     await harness.dispose()
   }

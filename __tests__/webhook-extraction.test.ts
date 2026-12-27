@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { extractWebhookEvents, webhookProcessingErrorCode } from '@api/services/webhook-extraction'
 import type { TitleFetcher } from '@api/services/webhook-title'
 import type { DetectPost } from '@biccame/shared/event-detect/post'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 
 const env = {
   ANTHROPIC_BASE_URL: 'https://synthetic-model.example.test/',
@@ -19,7 +20,127 @@ const post: DetectPost = {
 const toolResponse = (input: unknown) => Response.json({ content: [{ type: 'tool_use', name: 'answer', input }] })
 const validInput = { events: [{ item: '限定名刺', stores: ['akiba'], characterIds: [], evidence: [post.text] }] }
 
+/** 失敗理由へ漏れてはいけない値をすべて並べた文字列。 */
+const leaky = `${env.ANTHROPIC_AUTH_TOKEN} ${env.ANTHROPIC_BASE_URL} ${post.text}`
+const anthropicError = (type: string, message: string) => ({ type: 'error', error: { type, message } })
+const failWith =
+  (status: number, payload: unknown): TitleFetcher =>
+  async () =>
+    Response.json(payload, { status })
+const encode = (text: string) => new TextEncoder().encode(text)
+const creditError = JSON.stringify(anthropicError('invalid_request_error', 'Your credit balance is too low'))
+
 const cases: { name: string; code: string; fetcher: TitleFetcher }[] = [
+  // Anthropic の Messages API の形。どのメッセージにも秘密の値を混ぜ、分類できた場合も漏れないことを確かめる
+  {
+    name: 'Anthropicの残高不足',
+    code: 'extraction_http_400:credit_balance_too_low',
+    fetcher: failWith(
+      400,
+      anthropicError('invalid_request_error', `Your credit balance is too low to access the Anthropic API. ${leaky}`)
+    )
+  },
+  {
+    name: 'Anthropicの文脈長の超過',
+    code: 'extraction_http_400:context_length_exceeded',
+    fetcher: failWith(
+      400,
+      anthropicError('invalid_request_error', `prompt is too long: 210000 tokens > 200000 maximum ${leaky}`)
+    )
+  },
+  {
+    name: 'Anthropicのコンテンツフィルター',
+    code: 'extraction_http_400:content_filtered',
+    fetcher: failWith(
+      400,
+      anthropicError('invalid_request_error', `Output blocked by content filtering policy ${leaky}`)
+    )
+  },
+  {
+    name: 'Anthropicの原因を絞れない不正リクエスト',
+    code: 'extraction_http_400:invalid_request_error',
+    fetcher: failWith(400, anthropicError('invalid_request_error', `tools.0: Input should be valid ${leaky}`))
+  },
+  {
+    name: 'Anthropicのモデル名だけのnot_found_error',
+    code: 'extraction_http_404:model_not_found',
+    fetcher: failWith(404, anthropicError('not_found_error', 'model: claude-haiku-5-5'))
+  },
+  {
+    name: 'Anthropicのモデル以外のnot_found_error',
+    code: 'extraction_http_404:not_found_error',
+    fetcher: failWith(404, anthropicError('not_found_error', `Not Found ${leaky}`))
+  },
+  {
+    name: 'Anthropicの不正なAPIキー',
+    code: 'extraction_http_401:invalid_api_key',
+    fetcher: failWith(401, anthropicError('authentication_error', `invalid x-api-key ${leaky}`))
+  },
+  {
+    name: 'トークン数に触れたレート制限を文脈長の超過にしない',
+    code: 'extraction_http_429:rate_limit_error',
+    fetcher: failWith(
+      429,
+      anthropicError('rate_limit_error', `Too many tokens: this would exceed the maximum context length ${leaky}`)
+    )
+  },
+  {
+    name: 'Anthropicの過負荷',
+    code: 'extraction_http_529:overloaded_error',
+    fetcher: failWith(529, anthropicError('overloaded_error', `Overloaded ${leaky}`))
+  },
+  // OpenAI 互換のプロキシの形（外側の type が無い）
+  {
+    name: 'プロキシのcodeをtypeより優先する',
+    code: 'extraction_http_404:model_not_found',
+    fetcher: failWith(404, { error: { type: 'invalid_request_error', code: 'model_not_found', message: leaky } })
+  },
+  {
+    name: 'プロキシの利用枠の不足',
+    code: 'extraction_http_429:insufficient_quota',
+    fetcher: failWith(429, { error: { type: 'insufficient_quota', code: 'insufficient_quota', message: leaky } })
+  },
+  {
+    name: 'codeがnullでもメッセージから請求の上限を分類する',
+    code: 'extraction_http_400:billing_error',
+    fetcher: failWith(400, {
+      error: { type: 'invalid_request_error', code: null, message: `Billing hard limit has been reached ${leaky}` }
+    })
+  },
+  // 応答側が値を偽装・混入しても、固定語以外は残さない
+  {
+    name: 'typeとcodeへ混入した秘密の値を捨てる',
+    code: 'extraction_http_400',
+    fetcher: failWith(400, {
+      type: 'error',
+      error: { type: env.ANTHROPIC_AUTH_TOKEN, code: env.ANTHROPIC_BASE_URL, message: leaky }
+    })
+  },
+  {
+    name: 'プロトタイプのキーに一致させない',
+    code: 'extraction_http_400',
+    fetcher: failWith(400, { error: { type: 'constructor', code: 'toString', message: '__proto__' } })
+  },
+  {
+    name: 'オブジェクトでないerrorは分類しない',
+    code: 'extraction_http_400',
+    fetcher: failWith(400, { error: 'invalid_request_error' })
+  },
+  {
+    name: '本文の無いHTTPエラー',
+    code: 'extraction_http_500',
+    fetcher: async () => new Response(null, { status: 500 })
+  },
+  {
+    name: '上限バイト数を超えた本文は分類しない',
+    code: 'extraction_http_400',
+    fetcher: failWith(400, anthropicError('invalid_request_error', `credit balance is too low ${'x'.repeat(4096)}`))
+  },
+  {
+    name: '文字数は上限内でもUTF-8のバイト数で超えた本文は分類しない',
+    code: 'extraction_http_400',
+    fetcher: failWith(400, anthropicError('invalid_request_error', `credit balance is too low ${'あ'.repeat(1400)}`))
+  },
   {
     name: 'HTTPのステータスだけを残す',
     code: 'extraction_http_401',
@@ -106,6 +227,72 @@ for (const scenario of cases) {
   })
 }
 
+/** chunks を順に返す本文の応答。取り消しを記録し、onEnd が無ければ最後で閉じる。 */
+const streamed = (chunks: Uint8Array[], onEnd?: (controller: ReadableStreamDefaultController<Uint8Array>) => void) => {
+  const cancellations: string[] = []
+  const pending = [...chunks]
+  const stream = new ReadableStream<Uint8Array>({
+    pull: (controller) => {
+      const chunk = pending.shift()
+      if (chunk !== undefined) controller.enqueue(chunk)
+      else if (onEnd === undefined) controller.close()
+      else onEnd(controller)
+    },
+    cancel: () => {
+      cancellations.push('cancel')
+    }
+  })
+  return { cancellations, response: new Response(stream, { status: 400 }) }
+}
+
+const failureCode = async (response: Response): Promise<string> => {
+  try {
+    await extractWebhookEvents(env, post, async () => response)
+  } catch (error) {
+    return webhookProcessingErrorCode(error)
+  }
+  throw new Error('Expected extraction failure')
+}
+
+test('エラー本文はちょうど上限のバイト数まで分類し、1バイトでも超えたら読み取りを取り消す', async () => {
+  const atLimit = encode(creditError.padEnd(4096))
+  expect(atLimit.byteLength).toBe(4096)
+  expect(await failureCode(streamed([atLimit]).response)).toBe('extraction_http_400:credit_balance_too_low')
+
+  const over = streamed([atLimit, encode(' '), encode(' ')])
+  expect(await failureCode(over.response)).toBe('extraction_http_400')
+  expect(over.cancellations).toEqual(['cancel'])
+})
+
+test('エラー本文のチャンク数にも上限があり、超えたら読み取りを取り消す', async () => {
+  const padding = (count: number) => Array.from({ length: count }, () => encode(' '))
+  expect(await failureCode(streamed([encode(creditError), ...padding(63)]).response)).toBe(
+    'extraction_http_400:credit_balance_too_low'
+  )
+  const over = streamed([encode(creditError), ...padding(80)])
+  expect(await failureCode(over.response)).toBe('extraction_http_400')
+  expect(over.cancellations).toEqual(['cancel'])
+})
+
+test('文字の途中で分かれたチャンクもつないで分類する', async () => {
+  const bytes = encode(JSON.stringify(anthropicError('invalid_request_error', '残高 credit balance is too low')))
+  const middle = bytes.findIndex((byte) => byte > 0x7f) + 1
+  expect(await failureCode(streamed([bytes.slice(0, middle), bytes.slice(middle)]).response)).toBe(
+    'extraction_http_400:credit_balance_too_low'
+  )
+})
+
+test('エラー本文の読み取り中の失敗は、生の例外を捨ててHTTPのステータスだけを残す', async () => {
+  const broken = streamed([encode(creditError)], (controller) => controller.error(new Error(leaky)))
+  expect(await failureCode(broken.response)).toBe('extraction_http_400')
+})
+
+test('読み取り済みの本文でも、HTTPのステータスを別の失敗理由で隠さない', async () => {
+  const response = new Response(creditError, { status: 400 })
+  await response.text()
+  expect(await failureCode(response)).toBe('extraction_http_400')
+})
+
 test('同じ原文範囲の完全重複は通信を増やさず1候補に戻す', async () => {
   const calls: string[] = []
   const extracted = await extractWebhookEvents(env, post, async (url) => {
@@ -114,6 +301,20 @@ test('同じ原文範囲の完全重複は通信を増やさず1候補に戻す'
   })
   expect(extracted).toEqual(validInput)
   expect(calls).toHaveLength(1)
+})
+
+test('モデルは省略すると既定値、4番目の引数を渡すとその値を送る。ツール未呼び出しの再試行でも変えない', async () => {
+  const models: unknown[] = []
+  const fetcher: TitleFetcher = async (_url, init) => {
+    models.push(JSON.parse(String(init.body)).model)
+    // 各抽出の1回目はツールを呼ばない応答にして、再試行の送信も確かめる。
+    return models.length % 2 === 1 ? Response.json({ content: [] }) : toolResponse(validInput)
+  }
+  expect(DEFAULT_EXTRACTION_MODEL).toBe('claude-sonnet-5-6')
+  expect(await extractWebhookEvents(env, post, fetcher)).toEqual(validInput)
+  expect(models).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6'])
+  expect(await extractWebhookEvents(env, post, fetcher, 'claude-opus-5-6')).toEqual(validInput)
+  expect(models.slice(2)).toEqual(['claude-opus-5-6', 'claude-opus-5-6'])
 })
 
 test('片方の設定だけ欠けても通信せず安全なコードを返す', async () => {
@@ -211,8 +412,8 @@ test('local ではループバックの http を使える', async () => {
   expect(calls).toEqual(['http://127.0.0.1:8787/v1/messages'])
 })
 
-test('リダイレクトは追わず、3xx とエラー応答の本文を破棄する', async () => {
-  for (const status of [302, 307, 400]) {
+test('リダイレクトは追わず、3xx 応答の本文を破棄する', async () => {
+  for (const status of [302, 307]) {
     const cancelled: boolean[] = []
     const redirects: unknown[] = []
     const body = new ReadableStream({

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -66,7 +67,7 @@ export const IosInstallPrompt = () => {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false} className='bg-card border-card rounded-xl shadow-lg max-w-sm'>
+      <DialogContent className='bg-card border-card rounded-xl shadow-lg max-w-sm'>
         <DialogHeader>
           <DialogTitle className='text-foreground text-base font-semibold'>ホーム画面に追加</DialogTitle>
           <DialogDescription className='sr-only'>このアプリをホーム画面に追加する手順</DialogDescription>
@@ -83,13 +84,13 @@ export const IosInstallPrompt = () => {
           </ol>
         </div>
         <DialogFooter>
-          <button
+          <Button
             type='button'
             onClick={handleClose}
-            className='w-full rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-brand/90 transition-colors'
+            className='w-full bg-brand text-brand-foreground hover:bg-brand/90'
           >
             閉じる
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

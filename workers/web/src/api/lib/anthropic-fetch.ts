@@ -37,8 +37,16 @@ export const anthropicMessagesUrl = (baseUrl: string) => `${baseUrl.replace(/\/+
  * リダイレクトを追わずに送る（追うと x-api-key が転送先へ渡る）。
  * 失敗応答（3xx を含む）の本文は読まないので、Workers の同時接続枠を占有しないようにここで破棄する。
  */
-export const fetchAnthropic = async (fetcher: AnthropicFetcher, url: string, init: RequestInit): Promise<Response> => {
+export const fetchAnthropic = async (
+  fetcher: AnthropicFetcher,
+  url: string,
+  init: RequestInit,
+  options: { keepErrorBody?: boolean } = {}
+): Promise<Response> => {
   const response = await fetcher(url, { ...init, redirect: 'manual' })
-  if (!response.ok) await response.body?.cancel().catch(() => undefined)
+  const isRedirect = response.status >= 300 && response.status < 400
+  if (!response.ok && (isRedirect || !options.keepErrorBody)) {
+    await response.body?.cancel().catch(() => undefined)
+  }
   return response
 }

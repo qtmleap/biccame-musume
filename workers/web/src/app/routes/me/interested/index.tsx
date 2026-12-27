@@ -54,7 +54,7 @@ const InterestedEventsContent = () => {
           <div className='mt-4 flex border-b border-border'>
             <Link
               to='/me/interested'
-              className='flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 border-brand text-brand'
+              className='flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 border-brand text-link-foreground'
             >
               <Heart className='h-4 w-4' />
               気になる
@@ -79,7 +79,10 @@ const InterestedEventsContent = () => {
             <div className='bg-card rounded-lg shadow-sm p-8 text-center'>
               <Heart className='h-12 w-12 text-muted-foreground/30 mx-auto mb-3' />
               <p className='text-muted-foreground'>{MY_PAGE_LABELS.noInterestedEvents}</p>
-              <Link to='/events' className='inline-block mt-4 text-brand hover:text-brand text-sm font-medium'>
+              <Link
+                to='/events'
+                className='inline-block mt-4 text-link-foreground hover:text-link-foreground text-sm font-medium'
+              >
                 {MY_PAGE_LABELS.findEvents}
               </Link>
             </div>

@@ -19,7 +19,7 @@
   --secondary: var(--color-zinc-300);
   --secondary-foreground: var(--color-zinc-900);
   --muted: var(--color-zinc-100);
-  --muted-foreground: var(--color-zinc-500);
+  --muted-foreground: var(--color-zinc-600);
   --accent: var(--color-zinc-100);
   --accent-foreground: var(--color-zinc-900);
   --destructive: var(--color-red-600);
@@ -108,10 +108,10 @@
   --rank-bronze-foreground: var(--color-zinc-50);
   --rank-default: var(--color-blue-500);
   --rank-default-foreground: var(--color-zinc-50);
-  --rank-mythic-from: var(--color-fuchsia-500);
-  --rank-mythic-via: var(--color-violet-500);
-  --rank-mythic-to: var(--color-cyan-400);
-  --rank-mythic: var(--color-fuchsia-500);
+  --rank-mythic-from: var(--color-fuchsia-700);
+  --rank-mythic-via: var(--color-violet-700);
+  --rank-mythic-to: var(--color-cyan-700);
+  --rank-mythic: var(--color-fuchsia-700);
   --rank-mythic-foreground: var(--color-zinc-50);
 
   /* Calendar markers */
@@ -177,7 +177,7 @@
   --social-x: var(--color-zinc-900);
   --social-x-foreground: var(--color-zinc-50);
 
-  /* Celebrate gradient (birthday hero) */
-  --celebrate-from: var(--color-pink-500);
-  --celebrate-to: var(--color-purple-500);
+  /* Celebrate gradient (birthday hero — >=4.5:1 AA contrast with white text) */
+  --celebrate-from: var(--color-pink-700);
+  --celebrate-to: var(--color-purple-700);
 }

@@ -58,7 +58,7 @@ const CharactersContent = () => {
         <CharacterSortControl onRandomize={() => setRandomCounter((prev) => prev + 1)} />
       </div>
       <div className='flex flex-wrap items-center gap-3 mb-6'>
-        <p role='status' className='text-sm text-foreground'>
+        <p role='status' className='text-sm tabular-nums text-foreground'>
           {sortedMusume.length + sortedOthers.length}件 / 全{characters.length}件
         </p>
         {(query.length > 0 || regionFilter !== 'all') && (

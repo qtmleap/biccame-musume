@@ -16,11 +16,11 @@ export const RouteResultCard = ({ result }: Props) => {
       <div className='grid grid-cols-2 gap-4'>
         <div className='bg-primary/10 text-primary rounded-lg p-4 text-center'>
           <div className='text-sm'>店舗間の直線距離</div>
-          <div className='text-xl font-bold'>{result.totalDistance.toFixed(1)} km</div>
+          <div className='text-xl font-bold tabular-nums'>{result.totalDistance.toFixed(1)} km</div>
         </div>
         <div className='bg-primary/10 text-primary rounded-lg p-4 text-center'>
           <div className='text-sm'>総所要時間</div>
-          <div className='text-xl font-bold'>
+          <div className='text-xl font-bold tabular-nums'>
             {result.status === 'estimated' ? result.totalDuration : '所要時間を取得できませんでした'}
           </div>
         </div>
@@ -59,9 +59,9 @@ export const RouteResultCard = ({ result }: Props) => {
                   <div className='ml-3 flex gap-6'>
                     {/* 縦線 + 合計時間オーバーレイ */}
                     <div className='relative flex flex-col items-center'>
-                      <div className='h-full w-0 border-l-4 border-info' />
+                      <div className='h-full w-1 rounded-full bg-info' />
                       {/* 合計時間を中央にオーバーレイ */}
-                      <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-info px-2 py-0.5 text-sm font-medium text-info-foreground whitespace-nowrap'>
+                      <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-info px-2 py-0.5 text-sm font-medium tabular-nums text-info-foreground whitespace-nowrap'>
                         {leg.duration}分
                       </div>
                     </div>
@@ -76,7 +76,7 @@ export const RouteResultCard = ({ result }: Props) => {
                           </div>
                           {/* 路線情報 */}
                           <div className='text-muted-foreground flex items-center gap-2 py-1 pl-2 text-xs'>
-                            <span>{segment.duration}分</span>
+                            <span className='tabular-nums'>{segment.duration}分</span>
                             <span>|</span>
                             <span>
                               {segment.operator} {segment.line}

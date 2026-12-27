@@ -9,6 +9,7 @@ import { useAtom } from 'jotai'
 import { orderBy } from 'lodash-es'
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
+import { toast } from 'sonner'
 import { eventListAdminStoreFilterAtom } from '@/atoms/event-list-admin-store-filter-atom'
 import { eventListActiveTabAtom, eventListPagesAtom } from '@/atoms/event-list-atom'
 import { eventStatusFilterAtom } from '@/atoms/event-status-filter-atom'
@@ -127,7 +128,7 @@ export const EventList = () => {
     try {
       await deleteEvent.mutateAsync(id)
     } catch {
-      alert(EVENT_LIST_LABELS.deleteError)
+      toast.error(EVENT_LIST_LABELS.deleteError)
     }
   }
 

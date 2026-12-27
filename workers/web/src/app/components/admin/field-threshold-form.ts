@@ -10,6 +10,7 @@ import {
   type EventThresholds,
   EventThresholdsSchema
 } from '@biccame/shared/schemas/admin-bot.dto'
+import { type ExtractionModel, ExtractionModelSchema } from '@biccame/shared/schemas/webhook.dto'
 
 // しきい値の編集欄まわりの純関数。画面は%で入力・表示し、保存は 0〜1 の値で送る。
 // 編集できるのは、項目別の12項目（回答表の質問と同じ順）と、判定全体の3つ（登録・必須項目の選択・対象外）。
@@ -65,6 +66,16 @@ export const thresholdInputError = (text: string, allowZero = false): string | n
   return allowZero ? IGNORE_THRESHOLD_RANGE_ERROR : THRESHOLD_RANGE_ERROR
 }
 
+export const EXTRACTION_MODEL_EMPTY_ERROR = 'モデルIDを入力してください。'
+export const EXTRACTION_MODEL_FORMAT_ERROR =
+  '英数字で始まり、英数字と . _ : / - のみ（100文字以内）で入力してください。'
+
+/** 抽出・タイトルモデルのカスタム入力欄の検証結果。問題が無ければ null。 */
+export const extractionModelInputError = (text: string): string | null => {
+  if (text.trim() === '') return EXTRACTION_MODEL_EMPTY_ERROR
+  return ExtractionModelSchema.safeParse(text).success ? null : EXTRACTION_MODEL_FORMAT_ERROR
+}
+
 /** 入力欄に出す文字列。編集中ならその文字列、そうでなければ保存済みの値の%表記。 */
 const inputValueOf = (saved: number, draft: string | undefined): string =>
   draft === undefined ? thresholdToPercentText(saved) : draft
@@ -86,28 +97,38 @@ export const eventThresholdInputValue = (
 export type BotConfigurationForm = {
   /** 検証エラーのある項目ごとのメッセージ */
   errors: FieldThresholdErrors
+  /** 抽出・タイトルモデルの入力エラー。問題が無ければ持たない */
+  extractionModelError?: string
   /** 保存するときに送る body。入力に不正がある・データ未取得なら null */
   request: AdminBotConfigurationRequest | null
-  /** 保存ボタンを有効にしてよいか。モデルかしきい値のどれかが変わり、入力が全て正しく、処理中でない時だけ true */
+  /** 保存ボタンを有効にしてよいか。判定モデル・抽出モデル・しきい値のどれかが変わり、入力が全て正しく、処理中でない時だけ true */
   canSave: boolean
 }
 
 const ALL_THRESHOLD_KEYS: readonly ThresholdKey[] = [...EDITABLE_FIELD_THRESHOLD_KEYS, ...EVENT_THRESHOLD_KEYS]
 
 /**
- * 判定モデルの選択としきい値（判定全体の3つと項目別の12項目）の編集内容から、エラー・保存 body・保存可否を決める。
+ * 判定モデルの選択、抽出・タイトルモデル、しきい値（判定全体の3つと項目別の12項目）の編集内容から、エラー・保存 body・保存可否を決める。
  * 編集していない値は保存済みの値を一切変換せず送る（環境変数由来の小数も丸めない）。
  */
 export const botConfigurationForm = (input: {
   savedModel: ClefModel | undefined
   selectedModel: ClefModel | null
+  savedExtractionModel: ExtractionModel | undefined
+  extractionModelDraft: string | null
   savedEventThresholds: EventThresholds | undefined
   savedThresholds: FieldThresholds | undefined
   drafts: FieldThresholdDrafts
   busy: boolean
 }): BotConfigurationForm => {
   const { savedModel, selectedModel, savedEventThresholds, savedThresholds, drafts, busy } = input
-  if (savedModel === undefined || savedEventThresholds === undefined || savedThresholds === undefined) {
+  const { savedExtractionModel, extractionModelDraft } = input
+  if (
+    savedModel === undefined ||
+    savedExtractionModel === undefined ||
+    savedEventThresholds === undefined ||
+    savedThresholds === undefined
+  ) {
     return { errors: {}, request: null, canSave: false }
   }
   const errors = Object.fromEntries(
@@ -141,15 +162,28 @@ export const botConfigurationForm = (input: {
   )
   const eventParsed = EventThresholdsSchema.safeParse(eventCandidate)
   const fieldParsed = FieldThresholdsSchema.safeParse(fieldCandidate)
-  if (!eventParsed.success || !fieldParsed.success) return { errors: allErrors, request: null, canSave: false }
+  const rawExtractionModel = extractionModelDraft === null ? savedExtractionModel : extractionModelDraft
+  const rawExtractionModelError = extractionModelDraft === null ? null : extractionModelInputError(extractionModelDraft)
+  const extractionModelError = rawExtractionModelError === null ? undefined : rawExtractionModelError
+  const extractionModelErrorProps = extractionModelError === undefined ? {} : { extractionModelError }
+  const extractionModelParsed = ExtractionModelSchema.safeParse(rawExtractionModel)
+  if (!eventParsed.success || !fieldParsed.success || !extractionModelParsed.success) {
+    return { errors: allErrors, ...extractionModelErrorProps, request: null, canSave: false }
+  }
   const model = selectedModel === null ? savedModel : selectedModel
   const changed =
     model !== savedModel ||
+    extractionModelParsed.data !== savedExtractionModel ||
     EDITABLE_FIELD_THRESHOLD_KEYS.some((key) => fieldParsed.data[key] !== savedThresholds[key]) ||
     EVENT_THRESHOLD_KEYS.some((key) => eventParsed.data[key] !== savedEventThresholds[key])
   return {
     errors: allErrors,
-    request: { model, thresholds: eventParsed.data, fieldThresholds: fieldParsed.data },
+    request: {
+      model,
+      extractionModel: extractionModelParsed.data,
+      thresholds: eventParsed.data,
+      fieldThresholds: fieldParsed.data
+    },
     canSave: changed && !busy
   }
 }

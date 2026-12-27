@@ -72,7 +72,7 @@ export const CharacterListCard = ({ character, index = 0, rotation }: CharacterL
           />
 
           <div className='relative flex items-start gap-3 pointer-events-none [&_*]:pointer-events-none [&_button]:pointer-events-auto [&_a]:pointer-events-auto'>
-            <Avatar className='h-14 w-14 border-2 border-card-border shrink-0'>
+            <Avatar className='bg-card dark:bg-foreground h-14 w-14 border-2 border-card-border shrink-0'>
               <AvatarImage
                 src={character.character?.image_url}
                 alt={character.character?.name || ''}
