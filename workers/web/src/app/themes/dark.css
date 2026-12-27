@@ -64,14 +64,14 @@
   --status-ended: var(--color-zinc-800);
   --status-ended-foreground: var(--color-zinc-400);
 
-  /* Timetable: pale bands and dark text in both themes. */
-  --gantt-limited-card: #e9d5ff;
-  --gantt-regular-card: #bfdbfe;
-  --gantt-ackey: #fde68a;
-  --gantt-acsta: var(--color-teal-200);
-  --gantt-other: #fecdd3;
-  --gantt-ended: #e4e4e7;
-  --gantt-foreground: #18181b;
+  /* Timetable: deep bands and light text (gantt-row.tsx adds a brighter edge). */
+  --gantt-limited-card: var(--color-purple-900);
+  --gantt-regular-card: var(--color-blue-900);
+  --gantt-ackey: var(--color-amber-900);
+  --gantt-acsta: var(--color-teal-900);
+  --gantt-other: var(--color-pink-900);
+  --gantt-ended: var(--color-zinc-800);
+  --gantt-foreground: var(--color-zinc-50);
 
   /* Category badges (event type) */
   --category-limited-card: var(--color-purple-900);
@@ -110,6 +110,10 @@
   --rank-mythic-to: var(--color-cyan-700);
   --rank-mythic: var(--color-fuchsia-700);
   --rank-mythic-foreground: var(--color-zinc-50);
+
+  /* Epic badge (medal and rarity label) */
+  --badge-epic: var(--color-rose-400);
+  --badge-epic-foreground: var(--color-rose-950);
 
   /* Calendar markers */
   --calendar-sunday: var(--color-rose-400);
@@ -153,7 +157,7 @@
 
   /* Favorite (推し) */
   --favorite: var(--color-rose-400);
-  --favorite-foreground: var(--color-zinc-50);
+  --favorite-foreground: var(--color-rose-950);
 
   /* Vote count (落ち着いた muted トーン) */
   --vote-count: var(--color-zinc-800);

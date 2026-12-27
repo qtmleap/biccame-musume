@@ -39,7 +39,7 @@ const RARITY_LABEL: Record<BadgeRarity, string> = {
 const RARITY_CHIP: Record<BadgeRarity, string> = {
   common: 'bg-muted text-muted-foreground',
   rare: 'bg-status-upcoming text-status-upcoming-foreground',
-  epic: 'bg-favorite text-favorite-foreground',
+  epic: 'bg-badge-epic text-badge-epic-foreground',
   legendary: 'bg-rank-gold text-rank-gold-foreground',
   mythic: 'bg-gradient-to-br from-rank-mythic-from via-rank-mythic-via to-rank-mythic-to text-rank-mythic-foreground'
 }

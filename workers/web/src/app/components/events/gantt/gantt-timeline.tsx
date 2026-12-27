@@ -6,6 +6,36 @@ import { GanttDateHeader } from '@/components/events/gantt-chart-parts'
 import { hideScrollbarStyle } from '@/components/events/gantt-chart-utils'
 import { GANTT_CHART_LABELS } from '@/locales/app.content'
 
+/**
+ * 日付ヘッダーと本体の横スクロールを双方向に揃える。
+ * 揃えた側にも遅れて scroll イベントが届くため、自分で動かした位置と一致する通知は読み飛ばす
+ * （書き戻すと、慣性スクロールで先に進んだ側が引き戻される）。
+ */
+const linkHorizontalScroll = (header: HTMLElement, body: HTMLElement) => {
+  const echoes = new Map<HTMLElement, number>()
+
+  const follow = (source: HTMLElement, target: HTMLElement) => {
+    const echo = echoes.get(source)
+    echoes.delete(source)
+    if (echo === source.scrollLeft) return
+
+    const previous = target.scrollLeft
+    target.scrollLeft = source.scrollLeft
+    if (target.scrollLeft !== previous) echoes.set(target, target.scrollLeft)
+  }
+
+  const followHeader = () => follow(header, body)
+  const followBody = () => follow(body, header)
+
+  followBody()
+  header.addEventListener('scroll', followHeader, { passive: true })
+  body.addEventListener('scroll', followBody, { passive: true })
+  return () => {
+    header.removeEventListener('scroll', followHeader)
+    body.removeEventListener('scroll', followBody)
+  }
+}
+
 type GanttTimelineProps = {
   eventBars: EventBar[]
   dates: Dayjs[]
@@ -47,11 +77,7 @@ export const GanttTimeline = ({
     const body = scrollContainerRef.current
     const header = headerScrollRef.current
     if (!body || !header) return
-    const syncBodyToHeader = () => {
-      header.scrollLeft = body.scrollLeft
-    }
-    body.addEventListener('scroll', syncBodyToHeader, { passive: true })
-    return () => body.removeEventListener('scroll', syncBodyToHeader)
+    return linkHorizontalScroll(header, body)
   }, [scrollContainerRef])
 
   return (
@@ -74,7 +100,7 @@ export const GanttTimeline = ({
           aria-describedby='gantt-scroll-hint'
           // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll the named timetable region.
           tabIndex={0}
-          className={`gantt-scroll-container overflow-x-auto ${isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
+          className={`gantt-scroll-container @container overflow-x-auto ${isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
           style={{
             scrollbarWidth: 'none',
             msOverflowStyle: 'none',
@@ -103,7 +129,12 @@ export const GanttTimeline = ({
             </div>
 
             {eventBars.length === 0 && (
-              <div className='py-8 text-center text-muted-foreground'>表示するイベントがありません</div>
+              // 行が無くてもヘッダーと同じ幅を保ち、横スクロールの位置がずれないようにする
+              <div style={{ width: `${dates.length * 32}px` }}>
+                <div className='sticky left-0 w-[100cqw] py-8 text-center text-muted-foreground'>
+                  表示するイベントがありません
+                </div>
+              </div>
             )}
           </div>
         </section>

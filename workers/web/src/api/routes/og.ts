@@ -53,7 +53,7 @@ routes.openapi(
             })
           }
         },
-        description: 'イベントが存在しない'
+        description: 'イベントが存在しない、または未確認'
       }
     },
     tags: ['og']
@@ -61,7 +61,8 @@ routes.openapi(
   async (c) => {
     const id = c.req.valid('param').id.replace(/\.png$/, '')
     const event = await getEvent(c.env, id).catch(() => null)
-    if (!event) throw new HTTPException(404, { message: 'Event not found' })
+    // 未確認（下書き）のイベントは存在しない場合と同じ 404 にし、描画もキャッシュの読み書きもしない。
+    if (!event?.isVerified) throw new HTTPException(404, { message: 'Event not found' })
 
     const kv = c.env.BICCAME_MUSUME_EVENTS
     const cached = await kv.getWithMetadata<CachedMeta>(cacheKey(id), 'arrayBuffer')

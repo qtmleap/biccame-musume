@@ -109,7 +109,7 @@ const PUBLIC_ROUTES: RouteCase[] = [
   },
   {
     path: '/location',
-    rendered: (page) => expect(page.getByText('Google Maps APIキーが設定されていません')).toBeVisible()
+    rendered: (page) => expect(page.getByText('現在マップを表示できません。')).toBeVisible()
   }
 ]
 
@@ -196,7 +196,8 @@ const ADMIN_ROUTES: RouteCase[] = [
     path: '/admin/bot',
     rendered: async (page) => {
       await titled(page, '投稿設定・接続状態')
-      await expect(page.getByRole('textbox', { name: 'イベント判定の登録閾値（%）' })).toHaveValue('90')
+      await expect(page.locator('dl > div').filter({ hasText: 'イベント判定の登録閾値' })).toContainText('90%')
+      await expect(page.getByRole('button', { name: '編集', exact: true })).toBeVisible()
     }
   },
   { path: '/admin/comments', rendered: detail('コメント管理', COMMENT_BODY) },

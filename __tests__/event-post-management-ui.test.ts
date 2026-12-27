@@ -52,7 +52,7 @@ const renderList = async (state: 'pending' | 'error' | Event[]) => {
 test('自動作成イベントはカテゴリを限定せず表示し、詳細へリンクする', async () => {
   const markup = await renderList([event])
   expect(markup).toContain('自動作成イベント')
-  expect(markup).toContain('保留を承認して作成したイベントも含みます')
+  expect(markup).not.toContain('保留を承認して作成したイベントも含みます')
   expect(markup).toContain(event.title)
   expect(markup).toContain(`/events/${event.uuid}`)
   expect(markup).toContain('2026/10/01')

@@ -162,7 +162,6 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
   return (
     <BotSettingsLayout
       title='Webhook 受信詳細'
-      description='元投稿、判定根拠、イベント登録、Discord通知を確認します。登録はイベント作成ページで行えます。'
       back={{ to: '/admin/webhooks', label: '受信履歴に戻る' }}
       actions={
         <Button
@@ -210,7 +209,7 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
         <Button
           variant='outline'
           // outline の共通ルール（index.css）が文字色と枠線を上書きするため、赤は important で指定する。
-          className='border-card-border text-destructive! outline-destructive/40! hover:bg-destructive/10!'
+          className='border-card-border text-link-foreground! outline-destructive/40! hover:bg-destructive/10!'
           onClick={() => setConfirmAction('reject')}
           disabled={!availability.canResolve || isPending}
         >

@@ -54,7 +54,7 @@ test('admin_creates_edits_and_deletes_an_event', async ({ page }) => {
   const updated = 'E2E新規アクキー配布（改訂）'
 
   await page.goto('/admin/events')
-  await page.getByRole('button', { name: '新規作成', exact: true }).click()
+  await page.getByRole('link', { name: '新規作成', exact: true }).click()
   await expect(page).toHaveURL('/admin/events/new')
   const confirm = page.getByRole('button', { name: '確認する' })
   await confirm.click()
@@ -80,7 +80,7 @@ test('admin_creates_edits_and_deletes_an_event', async ({ page }) => {
   await expect(heading(page, created)).toBeVisible()
   expect(api.events.map((event) => event.title)).toEqual([EVENT_TITLE, created])
 
-  await eventCard(page, created).getByRole('button', { name: '編集' }).click()
+  await eventCard(page, created).getByRole('link', { name: '編集', exact: true }).click()
   const title = page.getByLabel('イベント名', { exact: true })
   await expect(title).toHaveValue(created)
   await title.fill(updated)
@@ -105,11 +105,9 @@ test('admin_creates_edits_and_deletes_an_event', async ({ page }) => {
   guards.expectFaults({ method: 'DELETE', path: `/api/events/${createdEvent.uuid}`, status: 500 })
   api.failNextDelete = true
   await openDelete()
-  const failure = page.waitForEvent('dialog')
   await dialog.getByRole('button', { name: '削除する' }).click()
-  const alert = await failure
-  expect(alert.message()).toBe('削除に失敗しました')
-  await alert.accept()
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: '削除に失敗しました' })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
   await expect(heading(page, updated)).toBeVisible()
 
   await openDelete()
@@ -129,7 +127,15 @@ test('admin_bot_settings_validate_save_persist_and_report_failure', async ({ pag
 
   await page.goto('/admin/bot')
   const threshold = page.getByRole('textbox', { name: 'イベント判定の登録閾値（%）' })
+  const savedThreshold = page.locator('dl > div').filter({ hasText: 'イベント判定の登録閾値' })
+  const edit = page.getByRole('button', { name: '編集', exact: true })
   const save = page.getByRole('button', { name: '保存', exact: true })
+  // 初期表示は読み取り専用で、「編集」を押すまで入力欄と保存ボタンを出さない。
+  await expect(savedThreshold).toContainText('90%')
+  await expect(threshold).toHaveCount(0)
+  await expect(save).toHaveCount(0)
+  await edit.click()
+  await expect(edit).toHaveCount(0)
   await expect(threshold).toHaveValue('90')
   await expect(save).toBeDisabled()
   await threshold.fill('150')
@@ -148,17 +154,23 @@ test('admin_bot_settings_validate_save_persist_and_report_failure', async ({ pag
     method: 'POST',
     body: { model: 'clef', thresholds: { eventThreshold: 0.85, ignoreThreshold: 0.5, choiceThreshold: 0.9 } }
   })
+  // 保存に成功すると、保存した値の読み取り専用表示に戻る。
+  await expect(edit).toBeVisible()
+  await expect(threshold).toHaveCount(0)
+  await expect(savedThreshold).toContainText('85%')
   await page.reload()
-  await expect(threshold).toHaveValue('85')
+  await expect(savedThreshold).toContainText('85%')
 
   api.failNextSave = true
+  await edit.click()
+  await expect(threshold).toHaveValue('85')
   await threshold.fill('80')
   await save.click()
   await expect(page.getByText('保存できませんでした')).toBeVisible()
   await expect(threshold).toHaveValue('80')
   await expect(save).toBeEnabled()
   await page.reload()
-  await expect(threshold).toHaveValue('85')
+  await expect(savedThreshold).toContainText('85%')
   guards.assertClean()
 })
 

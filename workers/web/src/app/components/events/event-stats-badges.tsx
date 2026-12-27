@@ -78,17 +78,16 @@ export const EventStatsBadges = ({ event, onStatsUpdate }: EventStatsBadgesProps
           aria-label={!isLoggedIn ? 'ログインが必要です' : interested ? '気になるを解除する' : '気になる登録をする'}
           title={!isLoggedIn ? 'ログインが必要です' : undefined}
           className={cn(
-            'flex items-center gap-1.5 text-sm transition-colors group min-w-16',
-            isLoggedIn ? 'cursor-pointer' : 'cursor-not-allowed opacity-50',
-            interested ? 'text-action-interest' : 'text-foreground/70',
-            isLoggedIn && !interested && 'hover:text-action-interest/80'
+            'flex items-center gap-1.5 text-sm text-muted-foreground group min-w-16',
+            isLoggedIn ? 'cursor-pointer' : 'cursor-not-allowed'
           )}
         >
           <Heart
             className={cn(
               'h-5 w-5 transition-all',
-              interested && 'fill-action-interest',
-              isLoggedIn && !interested && 'group-hover:scale-110'
+              !isLoggedIn && 'opacity-50',
+              interested && 'fill-action-interest text-action-interest',
+              isLoggedIn && !interested && 'group-hover:scale-110 group-hover:text-action-interest/80'
             )}
           />
           <span className='tabular-nums'>{event.interestedCount}</span>
@@ -121,18 +120,16 @@ export const EventStatsBadges = ({ event, onStatsUpdate }: EventStatsBadgesProps
                       : undefined
               }
               className={cn(
-                'flex items-center gap-1.5 text-sm transition-colors group min-w-16',
-                completedDisabled ? 'cursor-not-allowed' : 'cursor-pointer',
-                !isLoggedIn || isUpcoming ? 'opacity-50' : undefined,
-                completed ? 'text-action-award' : 'text-foreground/70',
-                !completedDisabled && 'hover:text-action-award/80'
+                'flex items-center gap-1.5 text-sm text-muted-foreground group min-w-16',
+                completedDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
               )}
             >
               <Award
                 className={cn(
                   'h-5 w-5 transition-all',
-                  completed && 'fill-action-award-soft',
-                  !completedDisabled && 'group-hover:scale-110'
+                  (!isLoggedIn || isUpcoming) && 'opacity-50',
+                  completed && 'fill-action-award-soft text-action-award',
+                  !completedDisabled && 'group-hover:scale-110 group-hover:text-action-award/80'
                 )}
               />
               <span className='tabular-nums'>{event.completedCount}</span>
@@ -161,7 +158,7 @@ export const EventStatsBadges = ({ event, onStatsUpdate }: EventStatsBadgesProps
         </AlertDialog>
 
         {/* 閲覧数 */}
-        <div className='flex items-center gap-1.5 text-sm text-foreground/70 min-w-16'>
+        <div className='flex items-center gap-1.5 text-sm text-muted-foreground min-w-16'>
           <BarChart2 className='h-5 w-5' />
           <span className='tabular-nums'>{pageViews.total}</span>
         </div>

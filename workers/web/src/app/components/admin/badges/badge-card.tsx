@@ -194,7 +194,7 @@ const BadgeHoldersDialogSection = ({ code }: { code: string }) => {
             <li key={h.uid} className='flex items-center gap-3 rounded-lg border border-border/50 bg-card/60 px-3 py-2'>
               <Avatar className='size-8 shrink-0'>
                 {h.thumbnailURL ? <AvatarImage src={h.thumbnailURL} alt='' /> : null}
-                <AvatarFallback className='text-xs bg-brand/10 text-brand'>
+                <AvatarFallback className='bg-muted text-xs text-muted-foreground'>
                   {(h.displayName === null ? '?' : h.displayName).slice(0, 1)}
                 </AvatarFallback>
               </Avatar>

@@ -33,6 +33,7 @@ export const GanttMonthSelector = ({ monthOffset, onSelect }: MonthSelectorProps
             <Button
               variant='secondary'
               size='sm'
+              aria-pressed={isSelected}
               onClick={() => onSelect(offset)}
               className={cn(
                 'w-full text-xs md:text-sm px-1 md:px-3 rounded-full border',

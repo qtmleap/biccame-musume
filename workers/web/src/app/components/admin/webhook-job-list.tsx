@@ -74,7 +74,6 @@ export const WebhookJobList = () => {
   return (
     <BotSettingsLayout
       title='Webhook 受信履歴'
-      description='X投稿の日時、配布状態、判定精度と関連イベントを確認できます。'
       actions={
         <>
           <Button
@@ -113,7 +112,7 @@ export const WebhookJobList = () => {
             aria-pressed={filter.sort === 'confidence'}
             title={confidenceSortHint(filter)}
             onClick={() => changeFilter(cycleWebhookConfidenceSort)}
-            className='flex h-8 w-fit items-center gap-1 px-2 font-medium aria-pressed:bg-brand/10 aria-pressed:text-brand'
+            className='flex h-8 w-fit items-center gap-1 px-2 font-medium aria-pressed:bg-brand/10 aria-pressed:text-link-foreground'
           >
             精度
             <SortIcon className='size-4' aria-hidden='true' />

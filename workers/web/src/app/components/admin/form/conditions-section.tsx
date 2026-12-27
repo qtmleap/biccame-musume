@@ -1,5 +1,5 @@
 import type { EventConditionType } from '@biccame/shared/schemas/event.dto'
-import { Coins, Dice5, Gift, Megaphone, Users, Wallet, X } from 'lucide-react'
+import { Coins, Dice5, Gift, type LucideIcon, Megaphone, Users, Wallet, X } from 'lucide-react'
 import type { UseFieldArrayAppend, UseFieldArrayRemove, UseFormRegister } from 'react-hook-form'
 import { v4 as uuidv4 } from 'uuid'
 import { Button } from '@/components/ui/button'
@@ -17,12 +17,23 @@ type Props = {
   error?: string
 }
 
+const CONDITION_TOGGLES: readonly { type: EventConditionType; label: string; Icon: LucideIcon }[] = [
+  { type: 'purchase', label: '購入金額', Icon: Coins },
+  { type: 'charge', label: '入金金額', Icon: Wallet },
+  { type: 'first_come', label: '先着', Icon: Users },
+  { type: 'lottery', label: '抽選', Icon: Dice5 },
+  { type: 'everyone', label: '全員配布', Icon: Megaphone }
+]
+
+/** 先着・抽選・全員配布は、どれか 1 つしか選べない。 */
+const isDistributionType = (type: EventConditionType) =>
+  type === 'first_come' || type === 'lottery' || type === 'everyone'
+
 const setValueAs = (v: unknown) => (v === '' || v === null || v === undefined ? undefined : Number(v))
 
 export const ConditionsSection = ({ fields, register, remove, append, error }: Props) => {
   const hasConditionType = (type: EventConditionType) => fields.some((field) => field.type === type)
-  const hasDistributionCondition = () =>
-    hasConditionType('first_come') || hasConditionType('lottery') || hasConditionType('everyone')
+  const hasDistributionCondition = () => fields.some((field) => isDistributionType(field.type))
 
   const handleAdd = (type: EventConditionType) => {
     if (hasConditionType(type)) {
@@ -42,12 +53,6 @@ export const ConditionsSection = ({ fields, register, remove, append, error }: P
     append(condition)
   }
 
-  const getButtonClass = (type: EventConditionType) =>
-    cn(
-      'border-card-border',
-      hasConditionType(type) && 'border-destructive bg-destructive/10 text-destructive hover:bg-destructive/20'
-    )
-
   return (
     <div>
       <div className='mb-1.5 flex items-center gap-1.5 text-sm font-medium'>
@@ -55,59 +60,25 @@ export const ConditionsSection = ({ fields, register, remove, append, error }: P
         配布条件
       </div>
       <div className='mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3'>
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => handleAdd('purchase')}
-          className={getButtonClass('purchase')}
-        >
-          <Coins className='mr-1.5 size-4' />
-          購入金額
-        </Button>
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => handleAdd('charge')}
-          className={getButtonClass('charge')}
-        >
-          <Wallet className='mr-1.5 size-4' />
-          入金金額
-        </Button>
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => handleAdd('first_come')}
-          disabled={hasDistributionCondition() && !hasConditionType('first_come')}
-          className={getButtonClass('first_come')}
-        >
-          <Users className='mr-1.5 size-4' />
-          先着
-        </Button>
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => handleAdd('lottery')}
-          disabled={hasDistributionCondition() && !hasConditionType('lottery')}
-          className={getButtonClass('lottery')}
-        >
-          <Dice5 className='mr-1.5 size-4' />
-          抽選
-        </Button>
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => handleAdd('everyone')}
-          disabled={hasDistributionCondition() && !hasConditionType('everyone')}
-          className={getButtonClass('everyone')}
-        >
-          <Megaphone className='mr-1.5 size-4' />
-          全員配布
-        </Button>
+        {CONDITION_TOGGLES.map(({ type, label, Icon }) => {
+          const selected = hasConditionType(type)
+          return (
+            // 選択中は塗り、未選択は枠線。赤は削除・エラーと紛らわしいため、選択状態には使わない。
+            <Button
+              key={type}
+              type='button'
+              size='sm'
+              variant={selected ? 'default' : 'outline'}
+              aria-pressed={selected}
+              onClick={() => handleAdd(type)}
+              disabled={isDistributionType(type) && hasDistributionCondition() && !selected}
+              className={cn(!selected && 'border-card-border')}
+            >
+              <Icon className='mr-1.5 size-4' />
+              {label}
+            </Button>
+          )
+        })}
       </div>
       {error && <p className='mb-2 text-xs text-destructive'>{error}</p>}
       <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-4 sm:divide-x sm:divide-card-border'>

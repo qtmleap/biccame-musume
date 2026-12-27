@@ -7,7 +7,8 @@ import { z } from 'zod'
 import type { Analysis, StoreAccount } from './analysis'
 import { cacheKey, callClef } from './decide'
 import { buildRequest, type Decision } from './evaluate'
-import { EMULATED_FILE, writeAtomic } from './store'
+import { writeAtomic } from './store-io'
+import { EMULATED_FILE } from './store-judgements'
 
 // emulate が作ったイベントを Clef で判定して確率を残す。対象は各イベントの代表投稿（そのイベントを作った
 // 最初の言及）。判定は eval と同じ .cache/event-detect/clef/<QUESTION_VERSION>/ に保存し、保存済みは呼ばない。

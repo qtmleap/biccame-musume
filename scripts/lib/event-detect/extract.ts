@@ -16,7 +16,7 @@ import {
   storeCandidates
 } from './decide'
 import { type CallStats, callTool, emptyStats, fromObjectOrReason, JUDGE_MODEL, type JudgeEndpoint } from './judge'
-import { writeAtomic } from './store'
+import { writeAtomic } from './store-io'
 
 // 質問 v2: 1 つの投稿から、言及されている配布イベントをすべて抽出する。
 // v1 は 1 投稿 1 イベント前提で、名刺とアクキーを同時に告知する投稿（正解データで 48 件）を表せなかった。

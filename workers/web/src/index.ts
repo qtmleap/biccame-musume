@@ -35,7 +35,8 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 app.use(
   '*',
   cors({
-    origin: ['http://localhost:15175'],
+    // 本番で localhost を許可しないよう、CSRF と同じ許可判定を使う。
+    origin: (origin, c) => (isAllowedOrigin(origin, c.env) ? origin : ''),
     credentials: true,
     maxAge: 86400
   })
@@ -145,16 +146,27 @@ app.get('/admin/*', async (c) => {
   return response
 })
 
+const AUTH_PROXY_ORIGIN = 'https://biccame-musume.firebaseapp.com'
+const AUTH_PROXY_METHODS = ['GET', 'HEAD', 'POST']
+// session Cookie や Cloudflare Access の JWT を外部へ渡さないため、転送するヘッダーはここに挙げたものだけにする。
+const AUTH_PROXY_HEADERS = ['accept', 'accept-language', 'content-type', 'user-agent', 'referer'] as const
+
 /** Firebase認証ヘルパーのリバースプロキシ（最優先で処理） */
 app.all('/__/auth/*', (c) => {
+  if (!AUTH_PROXY_METHODS.includes(c.req.method)) {
+    return c.json({ message: 'Method Not Allowed' }, 405, { Allow: AUTH_PROXY_METHODS.join(', ') })
+  }
   const url = new URL(c.req.url)
-  const proxyUrl = `https://biccame-musume.firebaseapp.com${url.pathname}${url.search}`
-  return proxy(proxyUrl, {
-    ...c.req,
-    headers: {
-      ...c.req.header(),
-      host: 'biccame-musume.firebaseapp.com'
-    }
+  const headers = new Headers()
+  for (const name of AUTH_PROXY_HEADERS) {
+    const value = c.req.header(name)
+    if (value !== undefined) headers.set(name, value)
+  }
+  return proxy(`${AUTH_PROXY_ORIGIN}${url.pathname}${url.search}`, {
+    raw: c.req.raw,
+    headers,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(15_000)
   })
 })
 

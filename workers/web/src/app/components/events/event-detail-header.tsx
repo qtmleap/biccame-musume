@@ -57,12 +57,7 @@ export const EventDetailHeader = ({ event, isAuthenticated, onBack }: EventDetai
             {STATUS_BADGE[event.status]()}
           </div>
           {isAuthenticated && (
-            <Button
-              asChild
-              size='sm'
-              variant='outline'
-              className='h-auto px-2.5 py-0.5 text-xs rounded-full border-brand/50 text-brand hover:bg-brand/10 hover:text-brand'
-            >
+            <Button asChild size='sm' variant='outline' className='h-auto px-2.5 py-0.5 text-xs rounded-full'>
               <Link to='/admin/events/$uuid/edit' params={{ uuid: event.uuid }}>
                 編集
               </Link>

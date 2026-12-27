@@ -192,8 +192,10 @@ export type EventDetail = z.infer<typeof EventDetailSchema>
 export const EventStatsRequestSchema = z.object({
   eventIds: z
     .array(z.string().nonempty('イベントIDは必須です').max(100))
+    // 重複を除く前の件数も制限し、大量の重複 ID を処理させない。
+    .max(200, 'イベントIDは重複を含めて最大200件まで指定できます')
     .transform((ids) => [...new Set(ids)])
-    .pipe(z.array(z.string()).max(50, 'イベントIDは最大50件まで指定できます'))
+    .pipe(z.array(z.string().nonempty()).max(50, 'イベントIDは最大50件まで指定できます'))
 })
 
 /**

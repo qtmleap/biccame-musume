@@ -148,11 +148,12 @@ test.describe('デスクトップ', () => {
     const picker = page.getByRole('combobox', { name: '店舗を追加' })
     await picker.click()
     await page.getByRole('option', { name: '広島たん', exact: true }).click()
-    await expect(page.getByText('あと1店舗選択してください（現在1件）。')).toBeVisible()
+    await expect(page.getByText('選択中: 1店舗')).toBeVisible()
     await expect(calculate).toBeDisabled()
     await picker.click()
     await page.getByRole('option', { name: '岡山たん', exact: true }).click()
     await expect(page.getByText('選択中: 2店舗')).toBeVisible()
+    await expect(calculate).toBeEnabled()
 
     await calculate.click()
     await expect(heading(page, 'ルート案内')).toBeVisible()
@@ -194,7 +195,7 @@ test.describe('デスクトップ', () => {
 
   test('地図キーがない場合の案内と 404 からの復帰を表示する', async ({ page }) => {
     await page.goto('/location')
-    await expect(page.getByText('Google Maps APIキーが設定されていません')).toBeVisible()
+    await expect(page.getByText('現在マップを表示できません。')).toBeVisible()
 
     await page.goto('/does-not-exist-404')
     await expect(heading(page, '404')).toBeVisible()

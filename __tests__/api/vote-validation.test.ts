@@ -163,3 +163,28 @@ test('router loads assets from the incoming request origin', async () => {
   })
   expect((await f.post('sapporo')).status).toBe(200)
 })
+
+test('vote endpoints accept 4096-byte bodies and reject 4097-byte bodies with 413 before mutations', async () => {
+  const f = fixture()
+  const bulkBase = '{"characterIds":["sapporo"]}'
+  const bulkExact = `${bulkBase}${' '.repeat(4096 - bulkBase.length)}`
+  const bulkOver = `${bulkBase}${' '.repeat(4097 - bulkBase.length)}`
+  const singleExact = ' '.repeat(4096)
+  const singleOver = ' '.repeat(4097)
+  const rawPost = (path: string, body: string) =>
+    f.app.request(
+      `/api/votes/${path}`,
+      {
+        method: 'POST',
+        headers: { 'CF-Connecting-IP': '203.0.113.1', 'Content-Type': 'application/json' },
+        body
+      },
+      f.env
+    )
+
+  expect((await rawPost('bulk', bulkOver)).status).toBe(413)
+  expect((await rawPost('sapporo', singleOver)).status).toBe(413)
+  noWrites(f)
+  expect((await rawPost('bulk', bulkExact)).status).toBe(200)
+  expect((await rawPost('sapporo', singleExact)).status).toBe(200)
+})
