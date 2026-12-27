@@ -10,6 +10,8 @@ const BADGE_REFETCH_DELAY_MS = 2500
  * 未認証/初期表示時のフォールバック。 initialData として渡すことで data 自体が
  * 必ず defined になり、 呼び出し側で `data?.` や `?? []` が不要になる。
  * initialDataUpdatedAt: 0 で常に stale 扱いとし、 認証された瞬間にネットワーク取得が走る。
+ * 認証確立後にマウントする画面（/me 配下の直接表示など）でも取得させるため、
+ * アプリ既定の refetchOnMount: false を上書きする。 取得後は staleTime の間は再取得しない。
  */
 const EMPTY_ACTIVITY = {
   stores: [] as string[],
@@ -32,7 +34,8 @@ export const useUserActivity = () => {
     },
     enabled: isAuthenticated,
     initialData: EMPTY_ACTIVITY,
-    initialDataUpdatedAt: 0
+    initialDataUpdatedAt: 0,
+    refetchOnMount: true
   })
 
   const invalidate = () => {

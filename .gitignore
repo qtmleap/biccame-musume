@@ -241,6 +241,7 @@ prisma/*.db
 # Playwright
 test-results/
 playwright-report/
+e2e/__screenshots__/
 
 # D1 backups (contains production data, do not commit)
 backups/

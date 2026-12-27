@@ -1,22 +1,26 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
+import { validatedEvents } from './fixtures/validated-events'
 
-const events = Array.from({ length: 60 }, (_, i) => ({
-  uuid: `550e8400-e29b-41d4-a716-${String(i).padStart(12, '0')}`,
-  category: i < 13 ? 'ackey' : 'other',
-  title: `共有イベント${i + 1}`,
-  stores: ['sapporo'],
-  startDate: '2026-10-01T00:00:00.000Z',
-  endDate: '2099-12-31T00:00:00.000Z',
-  isVerified: true,
-  isPreliminary: false,
-  conditions: [],
-  status: 'ongoing',
-  daysUntil: 0,
-  interestedCount: 0,
-  completedCount: 0,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z'
-}))
+const events = validatedEvents(
+  Array.from({ length: 60 }, (_, i) => ({
+    uuid: `550e8400-e29b-41d4-a716-${String(i).padStart(12, '0')}`,
+    category: i < 13 ? 'ackey' : 'other',
+    title: `共有イベント${i + 1}`,
+    stores: ['sapporo'],
+    characterIds: ['sapporo'],
+    startDate: '2026-10-01T00:00:00.000Z',
+    endDate: '2099-12-31T00:00:00.000Z',
+    isVerified: true,
+    isPreliminary: false,
+    conditions: [],
+    status: 'ongoing',
+    daysUntil: 0,
+    interestedCount: 0,
+    completedCount: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z'
+  }))
+)
 const characters = [
   {
     id: 'sapporo',
@@ -185,6 +189,8 @@ test('shared_url_reproduces_filters', async ({ page, browser }) => {
   const otherContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } })
   try {
     const otherPage = await otherContext.newPage()
+    // 既定の「開始から1か月以上を非表示」が実行日で変わらないよう、最初のページと同じ時刻に固定する。
+    await otherPage.clock.setFixedTime(new Date('2026-10-03T03:00:00Z'))
     await otherPage.addInitScript(() => {
       localStorage.setItem('event-view-mode', JSON.stringify('grid'))
       localStorage.setItem('biccame-region-filter', JSON.stringify('all'))

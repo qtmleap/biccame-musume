@@ -5,6 +5,10 @@ on:
     branches:
       - develop
       - master
+  # ハーネス 16 本の行列は重いので、夜間（04:00 JST）と手動実行に限る。
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
   packages: read
@@ -51,6 +55,102 @@ jobs:
             .cache/a15/gallery.html
             test-results
             playwright-report
+  e2e-app:
+    name: App E2E journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.1'
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('**/bun.lock') }}
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check every spec belongs to a Playwright config
+        run: bun run e2e:check-discovery
+      - run: bun run generate
+      - run: bunx playwright install --with-deps chromium
+      - name: Run app journeys
+        run: bun run e2e:app
+      - name: Run admin cache regressions
+        if: ${{ !cancelled() }}
+        run: bun run e2e:admin-cache --output test-results/admin-cache
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: e2e-app-results
+          path: test-results
+          if-no-files-found: ignore
+  e2e-harnesses:
+    name: E2E harness (${{ matrix.harness }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        harness:
+          - accessibility-controls
+          - auth-fixture
+          - calendar-responsive-controls
+          - card-surface-layout
+          - character-detail-layout
+          - character-search-layout
+          - date-boundary
+          - event-filter-sheet
+          - event-state
+          - events-responsive-view
+          - location
+          - map-cluster
+          - navigation-filter-sharing
+          - route-empty-state
+          - route-result
+          - visual-typography
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.1'
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('**/bun.lock') }}
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run generate
+      - run: bunx playwright install --with-deps chromium
+      - name: Run harness
+        run: bun run e2e:${{ matrix.harness }}
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: e2e-harness-${{ matrix.harness }}-results
+          path: test-results
+          if-no-files-found: ignore
   commitlint:
     name: CommitLint
     if: github.event.action != 'closed' || github.event.pull_request.merged != true
