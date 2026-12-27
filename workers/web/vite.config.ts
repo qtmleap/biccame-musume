@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
     root: appRoot,
     envDir: repoRoot,
     server: {
-      allowedHosts: ['host.docker.internal'],
+      allowedHosts: ['host.docker.internal', '.ts.net'],
       port: 15175
     },
     plugins: [

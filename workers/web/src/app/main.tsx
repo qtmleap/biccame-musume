@@ -9,6 +9,7 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 import timezone from 'dayjs/plugin/timezone'
 import utc from 'dayjs/plugin/utc'
 import 'dayjs/locale/ja'
+import { ThemeProvider } from 'next-themes'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import { IosInstallPrompt } from '@/components/pwa/install-prompt-ios'
@@ -183,28 +184,37 @@ if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement)
   root.render(
     <StrictMode>
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister: persister,
-          maxAge: 1000 * 60 * 60 * 24 * 7, // 7日間LocalStorageに保持
-          dehydrateOptions: publicCacheDehydrateOptions
-        }}
+      {/* 描画はクライアントのみで next-themes の初期化スクリプトは実行されないため、データブロック扱いにして React の警告を防ぐ。 */}
+      <ThemeProvider
+        attribute='class'
+        defaultTheme='system'
+        enableSystem
+        disableTransitionOnChange
+        scriptProps={{ type: 'application/json' }}
       >
-        <PushStreamBridge />
-        <RouterProvider router={router} />
-        <Toaster
-          toastOptions={{
-            classNames: {
-              toast: 'text-popover-foreground',
-              title: 'text-popover-foreground font-semibold',
-              description: 'text-popover-foreground/80'
-            }
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{
+            persister: persister,
+            maxAge: 1000 * 60 * 60 * 24 * 7, // 7日間LocalStorageに保持
+            dehydrateOptions: publicCacheDehydrateOptions
           }}
-        />
-        <UpdatePrompt />
-        <IosInstallPrompt />
-      </PersistQueryClientProvider>
+        >
+          <PushStreamBridge />
+          <RouterProvider router={router} />
+          <Toaster
+            toastOptions={{
+              classNames: {
+                toast: 'text-popover-foreground',
+                title: 'text-popover-foreground font-semibold',
+                description: 'text-popover-foreground/80'
+              }
+            }}
+          />
+          <UpdatePrompt />
+          <IosInstallPrompt />
+        </PersistQueryClientProvider>
+      </ThemeProvider>
     </StrictMode>
   )
 }

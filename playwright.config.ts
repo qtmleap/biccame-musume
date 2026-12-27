@@ -2,7 +2,13 @@ import { defineConfig } from '@playwright/test'
 // Dedicated component harnesses have their own entrypoint/config; never discover them against the app.
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['routes.test.ts', 'sticky-check.spec.ts', 'visual-check.spec.ts', 'local-auth.spec.ts'],
+  testMatch: [
+    'routes.test.ts',
+    'sticky-check.spec.ts',
+    'visual-check.spec.ts',
+    'local-auth.spec.ts',
+    'frontend-core-journey.spec.ts'
+  ],
   timeout: 30000,
   retries: 0,
   workers: 1,

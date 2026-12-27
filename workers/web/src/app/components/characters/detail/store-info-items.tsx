@@ -99,8 +99,9 @@ export const StoreAccess = ({
   return (
     <InfoItem icon={Train} label={CHARACTER_DETAIL_LABELS.access}>
       <div className='space-y-2'>
-        {access.map((item) => (
-          <div key={item.station}>
+        {access.map((item, index) => (
+          // 同じ駅名が路線違いで複数回載る店舗があるため、並び順も key に含める
+          <div key={`${item.station}-${index}`}>
             <p className='text-sm text-foreground font-medium'>{item.station}</p>
             {item.description && <p className='text-sm text-muted-foreground'>{item.description}</p>}
             {item.lines && item.lines.length > 0 && (

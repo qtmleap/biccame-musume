@@ -209,7 +209,8 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
         />
         <Button
           variant='outline'
-          className='border-card-border'
+          // outline の共通ルール（index.css）が文字色と枠線を上書きするため、赤は important で指定する。
+          className='border-card-border text-destructive! outline-destructive/40! hover:bg-destructive/10!'
           onClick={() => setConfirmAction('reject')}
           disabled={!availability.canResolve || isPending}
         >
@@ -366,6 +367,7 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
         actionLabel={confirmAction === 'reject' ? '対象外にする' : '実行する'}
         isPending={isPending}
         actionDisabled={confirmAction === 'rejudge' && rejudgeBlocked}
+        destructive={confirmAction === 'reject'}
         onConfirm={confirm}
       />
     </BotSettingsLayout>

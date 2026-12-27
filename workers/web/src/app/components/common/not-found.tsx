@@ -38,22 +38,22 @@ export const NotFound = () => {
             <h3 className='text-lg font-bold text-foreground mb-4'>よくアクセスされるページ</h3>
             <ul className='space-y-2 text-muted-foreground'>
               <li>
-                <Link to='/characters' className='text-brand hover:underline'>
+                <Link to='/characters' className='text-link-foreground hover:underline'>
                   ビッカメ娘一覧
                 </Link>
               </li>
               <li>
-                <Link to='/calendar' className='text-brand hover:underline'>
+                <Link to='/calendar' className='text-link-foreground hover:underline'>
                   カレンダー
                 </Link>
               </li>
               <li>
-                <Link to='/location' className='text-brand hover:underline'>
+                <Link to='/location' className='text-link-foreground hover:underline'>
                   マップ
                 </Link>
               </li>
               <li>
-                <Link to='/ranking' className='text-brand hover:underline'>
+                <Link to='/ranking' className='text-link-foreground hover:underline'>
                   総選挙
                 </Link>
               </li>

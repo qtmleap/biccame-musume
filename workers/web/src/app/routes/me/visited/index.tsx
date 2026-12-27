@@ -47,7 +47,10 @@ const VisitedContent = () => {
           <div className='bg-card rounded-lg shadow-sm p-8 text-center'>
             <MapPin className='h-12 w-12 text-muted-foreground/30 mx-auto mb-3' />
             <p className='text-muted-foreground'>まだ訪問した店舗がありません</p>
-            <Link to='/characters' className='inline-block mt-4 text-brand hover:text-brand text-sm font-medium'>
+            <Link
+              to='/characters'
+              className='inline-block mt-4 text-link-foreground hover:text-link-foreground text-sm font-medium'
+            >
               ビッカメ娘一覧から訪問記録を登録する
             </Link>
           </div>

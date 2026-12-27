@@ -74,7 +74,7 @@ const CommentRow = ({ comment, index }: { comment: AdminComment; index: number }
           {tape && (
             <div aria-hidden className={cn('absolute rounded-sm', tape.position, tape.size, tape.color, tape.angle)} />
           )}
-          <Avatar className='size-10 shrink-0 border border-card-border'>
+          <Avatar className='bg-card dark:bg-foreground size-10 shrink-0 border border-card-border'>
             <AvatarImage
               src={character?.character?.image_url}
               alt=''
