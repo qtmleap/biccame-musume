@@ -97,7 +97,7 @@ export const processWebhookJob = async (
             validateEventExtraction(
               job.post,
               options.extractor === undefined
-                ? await extractWebhookEvents(env, job.post, options.extractionFetcher)
+                ? await extractWebhookEvents(env, job.post, options.extractionFetcher, configuration.extractionModel)
                 : await options.extractor(job.post)
             )
           )

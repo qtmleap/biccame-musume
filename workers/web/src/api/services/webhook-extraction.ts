@@ -19,6 +19,7 @@ import {
   validateEventExtraction
 } from '@biccame/shared/event-detect/extraction'
 import type { DetectPost } from '@biccame/shared/event-detect/post'
+import { DEFAULT_EXTRACTION_MODEL, type ExtractionModel } from '@biccame/shared/schemas/webhook.dto'
 import { z } from 'zod'
 
 const MessageSchema = z.object({ content: z.array(z.unknown()) })
@@ -119,13 +120,14 @@ const classifyExtractionHttpResponse = async (response: Response): Promise<Extra
 export const extractWebhookEvents = async (
   env: Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN'>,
   post: DetectPost,
-  fetcher: TitleFetcher = (url, init) => fetch(url, init)
+  fetcher: TitleFetcher = (url, init) => fetch(url, init),
+  model: ExtractionModel = DEFAULT_EXTRACTION_MODEL
 ): Promise<EventExtraction> => {
   const baseUrl = env.ANTHROPIC_BASE_URL
   const token = env.ANTHROPIC_AUTH_TOKEN
   if (!baseUrl || !token) throw new WebhookExtractionError('extraction_not_configured')
   const body = JSON.stringify({
-    model: 'claude-haiku-5-5',
+    model,
     max_tokens: 4096,
     system: extractionSystem,
     messages: [

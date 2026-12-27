@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { extractWebhookEvents, webhookProcessingErrorCode } from '@api/services/webhook-extraction'
 import type { TitleFetcher } from '@api/services/webhook-title'
 import type { DetectPost } from '@biccame/shared/event-detect/post'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 
 const env = {
   ANTHROPIC_BASE_URL: 'https://synthetic-model.example.test/',
@@ -300,6 +301,20 @@ test('同じ原文範囲の完全重複は通信を増やさず1候補に戻す'
   })
   expect(extracted).toEqual(validInput)
   expect(calls).toHaveLength(1)
+})
+
+test('モデルは省略すると既定値、4番目の引数を渡すとその値を送る。ツール未呼び出しの再試行でも変えない', async () => {
+  const models: unknown[] = []
+  const fetcher: TitleFetcher = async (_url, init) => {
+    models.push(JSON.parse(String(init.body)).model)
+    // 各抽出の1回目はツールを呼ばない応答にして、再試行の送信も確かめる。
+    return models.length % 2 === 1 ? Response.json({ content: [] }) : toolResponse(validInput)
+  }
+  expect(DEFAULT_EXTRACTION_MODEL).toBe('claude-sonnet-5-6')
+  expect(await extractWebhookEvents(env, post, fetcher)).toEqual(validInput)
+  expect(models).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6'])
+  expect(await extractWebhookEvents(env, post, fetcher, 'claude-opus-5-6')).toEqual(validInput)
+  expect(models.slice(2)).toEqual(['claude-opus-5-6', 'claude-opus-5-6'])
 })
 
 test('片方の設定だけ欠けても通信せず安全なコードを返す', async () => {

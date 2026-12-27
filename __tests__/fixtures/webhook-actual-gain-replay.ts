@@ -13,6 +13,7 @@ import { ClefRequestSchema, ClefResponseSchema } from '@biccame/shared/event-det
 import { FieldThresholdsSchema } from '@biccame/shared/event-detect/detection'
 import { DEFAULT_ITEM_COUNT_THRESHOLD } from '@biccame/shared/event-detect/extraction'
 import { DetectPostSchema } from '@biccame/shared/event-detect/post'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import { z } from 'zod'
 
 const JsonSchema = z.json()
@@ -122,8 +123,12 @@ export const configureActualGainProfile = async (env: Bindings, profile: z.infer
     })
   )
   await env.BICCAME_MUSUME_EVENTS.put(EVENT_DETECTION_FIELD_THRESHOLDS_KEY, JSON.stringify(profile.fieldThresholds))
-  // 件数監査のしきい値は凍結プロファイルの外にあり、既定値のまま使われる。
-  expect(await detectionConfiguration(env)).toEqual({ ...profile, itemCountThreshold: DEFAULT_ITEM_COUNT_THRESHOLD })
+  // 件数監査のしきい値と抽出モデルは凍結プロファイルの外にあり、既定値のまま使われる。
+  expect(await detectionConfiguration(env)).toEqual({
+    ...profile,
+    extractionModel: DEFAULT_EXTRACTION_MODEL,
+    itemCountThreshold: DEFAULT_ITEM_COUNT_THRESHOLD
+  })
   expect(profile.fieldThresholds.category).toBe(0.85)
   expect(profile.fieldThresholds.status).toBe(0.8)
   for (const [key, value] of Object.entries(profile.fieldThresholds))

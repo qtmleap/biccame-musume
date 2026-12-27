@@ -2,6 +2,7 @@ import { expect } from 'bun:test'
 import type { DiscordStatus } from '@biccame/shared/bot'
 import type { FieldThresholds } from '@biccame/shared/event-detect/detection'
 import type { AdminBotStatus } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createElement } from 'react'
@@ -42,7 +43,11 @@ export const discordStatus = (setting: DiscordStatus['settings']['token']): Disc
   fetchedAt
 })
 
-export const renderSettings = async (discord: DiscordStatus | null, configured: boolean) => {
+export const renderSettings = async (
+  discord: DiscordStatus | null,
+  configured: boolean,
+  extractionModel: string = DEFAULT_EXTRACTION_MODEL
+) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const status: AdminBotStatus = {
     fetchedAt,
@@ -52,6 +57,7 @@ export const renderSettings = async (discord: DiscordStatus | null, configured: 
       configured,
       queueConfigured: configured,
       model: 'clef',
+      extractionModel,
       eventThreshold: 0.9,
       ignoreThreshold: 0.1,
       choiceThreshold: 0.8,

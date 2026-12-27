@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { type FieldThresholds, resolveFieldThresholds } from '@biccame/shared/event-detect/detection'
 import type { AdminBotStatus } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createElement } from 'react'
@@ -129,6 +130,29 @@ test('model selection stays in its row and unchanged save stays disabled in the 
   expect(markup).not.toContain('保存しました')
 })
 
+test('抽出・タイトルモデルはプリセットの保存値なら選択欄だけを出し、手入力欄は出さない', async () => {
+  const markup = await renderSettings(discordStatus('valid'), true)
+  const row = settingMarkup(markup, '抽出・タイトルモデル')
+  expect(row).toContain('role="combobox"')
+  expect(row).toContain('aria-label="抽出・タイトルモデル"')
+  expect(row).toContain('投稿からのイベント抽出とタイトル生成に使うモデルIDです。')
+  expect(row).not.toContain('<input')
+  expect(row).not.toContain('role="alert"')
+  expect(markup.indexOf('抽出・タイトルモデル')).toBeGreaterThan(markup.indexOf('判定モデル'))
+  expect(markup.indexOf('抽出・タイトルモデル')).toBeLessThan(markup.indexOf('イベント判定の登録閾値'))
+})
+
+test('プリセット以外の保存値は手入力欄にそのIDを出し、未変更の保存は無効のまま', async () => {
+  const markup = await renderSettings(discordStatus('valid'), true, 'claude-sonnet-5-7')
+  const row = settingMarkup(markup, '抽出・タイトルモデル')
+  const input = row?.match(/<input\b[^>]*>/)?.[0]
+  expect(input).toContain('aria-label="カスタム抽出・タイトルモデルID"')
+  expect(input).toContain('value="claude-sonnet-5-7"')
+  expect(input).toContain('aria-invalid="false"')
+  expect(input).toContain('aria-describedby="extraction-model-note"')
+  expect(markup).toMatch(/<footer[^>]*><button[^>]*disabled=""[^>]*>保存<\/button><\/footer>/)
+})
+
 test('save stays visible and disabled before settings have loaded', async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const routeTree = createRootRoute({ component: BotManagement })
@@ -159,6 +183,7 @@ test('model save uses the typed payload and updates cached model without stale r
       configured: true,
       queueConfigured: true,
       model: 'clef',
+      extractionModel: DEFAULT_EXTRACTION_MODEL,
       eventThreshold: 0.9,
       ignoreThreshold: 0.5,
       choiceThreshold: 0.9,
@@ -180,6 +205,7 @@ test('model save uses the typed payload and updates cached model without stale r
   // 保存 API と同じく、応答は常に全項目（足りない項目は既定値）にする。
   const save = spyOn(client, 'saveAdminBotConfiguration').mockImplementation(async (body) => ({
     ...body,
+    extractionModel: body.extractionModel === undefined ? DEFAULT_EXTRACTION_MODEL : body.extractionModel,
     fieldThresholds: resolveFieldThresholds(body.thresholds.choiceThreshold, body.fieldThresholds)
   }))
   const read = spyOn(client, 'getAdminBotStatus').mockImplementation(async () => initial)
@@ -200,17 +226,22 @@ test('model save uses the typed payload and updates cached model without stale r
     if (captured.mutation === null) throw new Error('Configuration mutation unavailable')
     await captured.mutation.mutateAsync({
       model: 'clef-flash',
+      extractionModel: 'claude-sonnet-5-7',
       thresholds: editedEvent,
       fieldThresholds: editedThresholds
     })
     expect(save).toHaveBeenCalledWith({
       model: 'clef-flash',
+      extractionModel: 'claude-sonnet-5-7',
       thresholds: editedEvent,
       fieldThresholds: editedThresholds
     })
     expect(successToast).toHaveBeenCalledTimes(1)
     expect(successToast).toHaveBeenCalledWith('保存しました')
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.model).toBe('clef-flash')
+    expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.extractionModel).toBe(
+      'claude-sonnet-5-7'
+    )
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.fieldThresholds).toEqual(
       editedThresholds
     )
@@ -223,6 +254,9 @@ test('model save uses the typed payload and updates cached model without stale r
     expect(connection).toHaveBeenCalledTimes(1)
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.discord?.connection).toBe('connected')
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.model).toBe('clef-flash')
+    expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.extractionModel).toBe(
+      'claude-sonnet-5-7'
+    )
     // 接続確認の応答は保存前の古いしきい値を返す（KV の読み戻し）ため、画面にある保存値（3つと項目別）を引き継ぐ。
     expect(queryClient.getQueryData<AdminBotStatus>(ADMIN_BOT_QUERY_KEY)?.webhook.fieldThresholds).toEqual(
       editedThresholds
