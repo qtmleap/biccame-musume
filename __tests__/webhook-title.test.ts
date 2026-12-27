@@ -22,8 +22,8 @@ const toolUse = (input: unknown) =>
     ]
   })
 
-test('定数: モデルは claude-haiku-5-5、タイムアウトは 20 秒', () => {
-  expect(TITLE_MODEL).toBe('claude-haiku-5-5')
+test('定数: モデルは claude-sonnet-5-6、タイムアウトは 20 秒', () => {
+  expect(TITLE_MODEL).toBe('claude-sonnet-5-6')
   expect(TITLE_TIMEOUT_MS).toBe(20_000)
 })
 
@@ -169,6 +169,22 @@ test('generateEventTitle sends nothing and reports not configured when the endpo
     expect(warn.mock.calls.every((call) => call[0] === 'Title generation is not configured')).toBe(true)
   } finally {
     warn.mockRestore()
+    await h.dispose()
+  }
+}, 60000)
+
+test('generateEventTitle sends TITLE_MODEL by default and the given options.model otherwise', async () => {
+  const h = await harness()
+  try {
+    expect(await generateEventTitle(h.env, input, { fetcher: h.fetcher })).toMatchObject({ ok: true })
+    expect(await generateEventTitle(h.env, input, { fetcher: h.fetcher, model: 'claude-opus-5-6' })).toMatchObject({
+      ok: true
+    })
+    expect(h.requests.map((request) => JSON.parse(String(request.init.body)).model)).toEqual([
+      TITLE_MODEL,
+      'claude-opus-5-6'
+    ])
+  } finally {
     await h.dispose()
   }
 }, 60000)

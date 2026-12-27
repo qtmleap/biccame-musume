@@ -14,7 +14,7 @@ export const StoreSelect = ({ stores, onSelect, disabled }: Props) => {
   return (
     <Select onValueChange={onSelect} value='' disabled={disabled}>
       <SelectTrigger aria-label='店舗を追加' className='w-full'>
-        <SelectValue placeholder={disabled ? '最大5店舗まで' : '店舗を追加...'} />
+        <SelectValue placeholder={disabled ? '最大5店舗まで' : '店舗を追加（2〜5店舗）'} />
       </SelectTrigger>
       <SelectContent>
         {stores.map((store) => (

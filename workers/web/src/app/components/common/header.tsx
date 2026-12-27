@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { Award, Cake, Gift, MapPin, Menu, Trophy, Users, X } from 'lucide-react'
+import { Award, Cake, Gift, MapPin, Menu, Moon, Sun, Trophy, Users, X } from 'lucide-react'
+import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
 import { LoginButton } from '@/components/auth/login-button'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,37 @@ const navLinks = [
   { to: '/ranking', label: NAVIGATION_LABELS.ranking, icon: Trophy, requiresAuth: false },
   { to: '/badges', label: NAVIGATION_LABELS.badges, icon: Award, requiresAuth: true }
 ] as const
+
+type ThemeToggleProps = {
+  className?: string
+}
+
+/**
+ * ライト / ダークの切り替えボタン。
+ * 'system' 設定でも初回クリックで確実に反転するよう、必ず解決済みテーマで判定する。
+ */
+const ThemeToggle = ({ className }: ThemeToggleProps) => {
+  const { resolvedTheme, setTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
+  const Icon = isDark ? Sun : Moon
+  const label = isDark ? 'ライトモードに切り替え' : 'ダークモードに切り替え'
+
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      size='icon'
+      className={cn('border border-transparent', className)}
+      // テーマが未解決の間は切り替え先を決められないため操作させない
+      disabled={resolvedTheme === undefined}
+      aria-label={label}
+      title={label}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+    >
+      <Icon aria-hidden='true' />
+    </Button>
+  )
+}
 
 type HeaderProps = {
   className?: string
@@ -68,17 +100,26 @@ export const Header = ({ className }: HeaderProps) => {
                 <Link
                   key={link.to}
                   to={link.to}
-                  className='text-sm font-medium transition-colors text-muted-foreground hover:text-foreground hover:underline decoration-2 decoration-primary underline-offset-4'
+                  className='text-sm transition-colors hover:underline decoration-2 underline-offset-4'
+                  activeProps={{
+                    className: 'font-semibold text-[color:var(--link-foreground)] underline decoration-brand'
+                  }}
+                  // Link はクラスを単純連結するため、競合する文字色は非アクティブ側だけに付ける
+                  inactiveProps={{
+                    className: 'font-medium text-muted-foreground hover:text-foreground decoration-primary'
+                  }}
                 >
                   {link.label}
                 </Link>
               )
             })}
             <LoginButton />
+            <ThemeToggle />
           </nav>
 
-          {/* モバイル: メニュー */}
+          {/* モバイル: テーマ切り替えとメニュー */}
           <div className='md:hidden flex items-center'>
+            <ThemeToggle className='h-12 w-12' />
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
                 <Button
@@ -111,7 +152,9 @@ export const Header = ({ className }: HeaderProps) => {
                           key={link.to}
                           to={link.to}
                           onClick={closeMenu}
-                          className='flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors duration-200 text-muted-foreground hover:text-foreground hover:bg-muted'
+                          className='flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-colors duration-200 hover:bg-muted'
+                          activeProps={{ className: 'font-semibold text-[color:var(--link-foreground)] bg-muted' }}
+                          inactiveProps={{ className: 'font-medium text-muted-foreground hover:text-foreground' }}
                         >
                           <Icon className='w-6 h-6' aria-hidden='true' />
                           {link.label}

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import type { DiscordStatus } from '@biccame/shared/bot'
 import { type AdminBotStatus, AdminBotStatusSchema } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -41,6 +42,7 @@ const passive = (discord: DiscordStatus | null = passiveDiscord): AdminBotStatus
     configured: true,
     queueConfigured: true,
     model: 'clef',
+    extractionModel: DEFAULT_EXTRACTION_MODEL,
     eventThreshold: 0.9,
     ignoreThreshold: 0.95,
     choiceThreshold: 0.95,

@@ -3,6 +3,7 @@ import {
   EVENT_DETECTION_FIELD_THRESHOLDS_KEY,
   EVENT_DETECTION_MODEL_KEY,
   EVENT_DETECTION_THRESHOLDS_KEY,
+  EVENT_EXTRACTION_MODEL_KEY,
   webhookConfiguration
 } from '@api/services/webhook-config'
 import type { Bindings } from '@api/types/bindings'
@@ -115,7 +116,7 @@ routes.openapi(
     },
     responses: {
       200: {
-        description: '保存した判定モデル・3つのしきい値・項目別しきい値',
+        description: '保存した判定モデル・抽出モデル・3つのしきい値・項目別しきい値',
         content: { 'application/json': { schema: AdminBotConfigurationResponseSchema } }
       },
       503: {
@@ -129,17 +130,23 @@ routes.openapi(
     c.header('Cache-Control', 'no-store')
     const configuration = c.req.valid('json')
     try {
-      // 3回の put は原子的ではない。3つのしきい値→項目別しきい値→モデルの順に書き、どれかが失敗したら 503 を返す。
+      // put は原子的ではない。3つのしきい値→項目別しきい値→判定モデル→抽出モデルの順に書き、どれかが失敗したら 503 を返す。
       await c.env.BICCAME_MUSUME_EVENTS.put(EVENT_DETECTION_THRESHOLDS_KEY, JSON.stringify(configuration.thresholds))
       await c.env.BICCAME_MUSUME_EVENTS.put(
         EVENT_DETECTION_FIELD_THRESHOLDS_KEY,
         JSON.stringify(configuration.fieldThresholds)
       )
       await c.env.BICCAME_MUSUME_EVENTS.put(EVENT_DETECTION_MODEL_KEY, configuration.model)
-      // 応答は常に全項目。古いクライアントが 8 項目で保存したときも、足りない項目は既定値にして返す（次に状態を読んだときと同じ値）。
+      if (configuration.extractionModel !== undefined) {
+        await c.env.BICCAME_MUSUME_EVENTS.put(EVENT_EXTRACTION_MODEL_KEY, configuration.extractionModel)
+      }
+      // 抽出モデルを送らない古いクライアント（PWA キャッシュの strictObject 応答検証）には extractionModel を返さず、保存済みの値も変えない。
+      // 古いクライアントが 8 項目で保存したときも、足りない項目は既定値にして返す（次に状態を読んだときと同じ値）。
       return c.json(
         {
-          ...configuration,
+          model: configuration.model,
+          ...(configuration.extractionModel === undefined ? {} : { extractionModel: configuration.extractionModel }),
+          thresholds: configuration.thresholds,
           fieldThresholds: resolveFieldThresholds(
             configuration.thresholds.choiceThreshold,
             configuration.fieldThresholds

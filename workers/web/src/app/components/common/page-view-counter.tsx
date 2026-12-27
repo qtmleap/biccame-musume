@@ -17,7 +17,7 @@ export const PageViewCounter = ({ className, path }: PageViewCounterProps) => {
     <div className={`flex items-center justify-center gap-6 ${className || ''}`}>
       {/* 今日のアクセス数 */}
       <div className='flex flex-col'>
-        <span className='text-xs text-white/60'>本日</span>
+        <span className='text-xs text-white'>本日</span>
         <motion.span
           key={data.today}
           initial={{ opacity: 0, y: -10 }}
@@ -33,7 +33,7 @@ export const PageViewCounter = ({ className, path }: PageViewCounterProps) => {
 
       {/* 合計アクセス数 */}
       <div className='flex flex-col'>
-        <span className='text-xs text-white/60'>合計</span>
+        <span className='text-xs text-white'>合計</span>
         <motion.span
           key={data.total}
           initial={{ opacity: 0, y: -10 }}

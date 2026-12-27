@@ -18,8 +18,18 @@ const PodiumCard = ({ character, rank, index, maxVote, rotation }: CardProps) =>
   const defaultPodiumRotation = isFirst ? 1 : isSecond ? -3 : 2
   const rotationDeg = rotation ?? defaultPodiumRotation
   const cardBorder =
-    rank === 1 ? 'border-2 border-yellow-200' : isSecond ? 'border border-zinc-200' : 'border border-orange-200'
-  const numColor = rank === 1 ? 'text-rank-gold' : isSecond ? 'text-rank-silver' : 'text-rank-bronze'
+    rank === 1
+      ? 'border-2 border-yellow-200 dark:border-yellow-500/40'
+      : isSecond
+        ? 'border border-zinc-200 dark:border-zinc-700'
+        : 'border border-orange-200 dark:border-orange-500/40'
+  // メダル色そのものはカード上で薄すぎるため、WCAG AA を満たす濃淡を使う
+  const numColor =
+    rank === 1
+      ? 'text-amber-700 dark:text-amber-400'
+      : isSecond
+        ? 'text-zinc-600 dark:text-zinc-300'
+        : 'text-orange-700 dark:text-orange-400'
 
   const imageHeight = isFirst ? 'h-36 md:h-44' : 'h-28 md:h-32'
   const titleSize = isFirst ? 'text-xl' : 'text-base md:text-lg'
@@ -54,9 +64,6 @@ const PodiumCard = ({ character, rank, index, maxVote, rotation }: CardProps) =>
             <>
               <div aria-hidden className='absolute -top-3 left-4 w-14 h-5 bg-yellow-300/80 -rotate-6 rounded-sm' />
               <div aria-hidden className='absolute -top-3 right-6 w-10 h-4 bg-pink-200/80 rotate-[5deg] rounded-sm' />
-              <div aria-hidden className='absolute -right-3 top-2 text-rank-gold text-2xl rotate-12 select-none'>
-                ★
-              </div>
             </>
           )}
           {isSecond && (
@@ -73,7 +80,7 @@ const PodiumCard = ({ character, rank, index, maxVote, rotation }: CardProps) =>
           >
             <div
               className={cn(
-                'relative bg-page-bg w-full flex items-center justify-center overflow-hidden',
+                'relative bg-page-bg dark:bg-foreground w-full flex items-center justify-center overflow-hidden',
                 isFirst ? 'rounded-2xl' : 'rounded-xl',
                 imageHeight
               )}

@@ -24,7 +24,7 @@ export const CharacterFollowButton = ({ twitterId, iconOnly = false }: Character
             asChild
             size='icon'
             variant='outline'
-            className='h-8 w-8 rounded-full border-brand/50 text-brand hover:bg-brand/10 hover:text-brand'
+            className='h-8 w-8 rounded-full border-brand/50 text-link-foreground hover:bg-brand/10 hover:text-link-foreground'
             aria-label='フォロー'
           >
             <a href={href} target='_blank' rel='noopener noreferrer' onClick={(e) => e.stopPropagation()}>
@@ -43,7 +43,7 @@ export const CharacterFollowButton = ({ twitterId, iconOnly = false }: Character
       size='sm'
       variant='secondary'
       className={cn(
-        'h-8 px-3 rounded-full text-xs border border-brand/50 bg-button-surface text-brand hover:bg-brand/10 hover:text-brand'
+        'h-8 px-3 rounded-full text-xs border border-brand/50 bg-button-surface text-link-foreground hover:bg-brand/10 hover:text-link-foreground'
       )}
     >
       <a href={href} target='_blank' rel='noopener noreferrer' onClick={(e) => e.stopPropagation()}>

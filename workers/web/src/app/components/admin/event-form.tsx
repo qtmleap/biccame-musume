@@ -2,7 +2,7 @@ import type { Event, EventRequest } from '@biccame/shared/schemas/event.dto'
 import type { StoreKey } from '@biccame/shared/schemas/store.dto'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { FileText } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { type DefaultValues, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { EventClassificationFields } from '@/components/admin/event-classification-fields'
 import { EventConfirmation } from '@/components/admin/event-confirmation'
@@ -88,28 +88,58 @@ export const EventForm = ({
 
   const referenceUrls = useWatch({ control, name: 'referenceUrls' }) || []
 
+  // 行ごとに最新の照会番号を持ち、後から返ってきた古い応答で警告を上書きしない。
+  const duplicateRequestSequence = useRef(0)
+  const latestDuplicateRequests = useRef(new Map<number, number>())
+
   const checkUrlDuplicate = useCallback(
     async (index: number, url: string) => {
+      duplicateRequestSequence.current += 1
+      const requestId = duplicateRequestSequence.current
+      latestDuplicateRequests.current.set(index, requestId)
+
       if (!url?.startsWith('http')) {
         setDuplicateWarnings((prev) => ({ ...prev, [index]: null }))
         return
       }
 
+      // 照会中に行の削除や入力の書き換えがあれば、その応答は捨てる。
+      const isStale = () =>
+        latestDuplicateRequests.current.get(index) !== requestId || getValues(`referenceUrls.${index}.url`) !== url
+
       try {
         const result = await checkDuplicateUrl(url, defaultValues?.uuid)
+        if (isStale()) return
         setDuplicateWarnings((prev) => ({
           ...prev,
-          [index]: result.exists ? (result.event ?? null) : null
+          [index]: result.exists && result.event !== undefined ? result.event : null
         }))
       } catch {
+        if (isStale()) return
         setDuplicateWarnings((prev) => ({ ...prev, [index]: null }))
       }
     },
-    [defaultValues?.uuid]
+    [defaultValues?.uuid, getValues]
   )
+
+  // 行を削除すると後ろの行の番号が詰まるので、それらの照会を無効にして警告も詰め直す。
+  const removeDuplicateWarning = (index: number) => {
+    for (const row of [...latestDuplicateRequests.current.keys()]) {
+      if (row >= index) latestDuplicateRequests.current.delete(row)
+    }
+    setDuplicateWarnings((prev) =>
+      Object.fromEntries(
+        Object.entries(prev)
+          .filter(([row]) => Number(row) !== index)
+          .map(([row, event]) => [Number(row) > index ? Number(row) - 1 : Number(row), event])
+      )
+    )
+  }
 
   const handleReset = () => {
     reset(buildInitialValues(defaultValues, formMode))
+    latestDuplicateRequests.current.clear()
+    setDuplicateWarnings({})
     setFollowsStores(initialFollowsStores(formMode, defaultValues?.characterIds))
     setIsConfirming(false)
     setConfirmedData(null)
@@ -245,13 +275,7 @@ export const EventForm = ({
         referenceUrls={referenceUrls}
         duplicateWarnings={duplicateWarnings}
         onCheckDuplicate={checkUrlDuplicate}
-        onClearWarning={(index) =>
-          setDuplicateWarnings((prev) => {
-            const next = { ...prev }
-            delete next[index]
-            return next
-          })
-        }
+        onClearWarning={removeDuplicateWarning}
         error={errors.referenceUrls?.message}
       />
 

@@ -50,7 +50,7 @@ const EventSection = ({
       <div className='flex items-center gap-2'>
         {icon}
         <h2 className='text-xl font-bold text-foreground'>{title}</h2>
-        {events.length > 0 && <span className='text-sm text-muted-foreground'>({events.length})</span>}
+        {events.length > 0 && <span className='text-sm tabular-nums text-muted-foreground'>({events.length})</span>}
       </div>
       {events.length === 0 ? (
         <p className='text-sm text-muted-foreground py-2'>{emptyMessage}</p>
@@ -149,7 +149,7 @@ const MyPageContent = () => {
               <MapPin className='h-5 w-5 text-brand' />
               <h2 className='text-xl font-bold text-foreground'>{MY_PAGE_LABELS.visitedStores}</h2>
               {visitedCharacters.length > 0 && (
-                <span className='text-sm text-muted-foreground'>({visitedCharacters.length})</span>
+                <span className='text-sm tabular-nums text-muted-foreground'>({visitedCharacters.length})</span>
               )}
             </div>
             {visitedCharacters.length === 0 ? (
@@ -184,7 +184,7 @@ const MyPageContent = () => {
               <Heart className='h-5 w-5 text-favorite fill-current' />
               <h2 className='text-xl font-bold text-foreground'>推しのビッカメ娘</h2>
               {favoriteCharacters.length > 0 && (
-                <span className='text-sm text-muted-foreground'>({favoriteCharacters.length})</span>
+                <span className='text-sm tabular-nums text-muted-foreground'>({favoriteCharacters.length})</span>
               )}
             </div>
             {favoriteCharacters.length === 0 ? (

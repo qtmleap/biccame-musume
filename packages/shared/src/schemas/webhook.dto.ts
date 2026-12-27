@@ -143,10 +143,21 @@ export const WebhookResolveSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('link'), eventId: z.uuid(), candidateId: z.uuid().optional() }),
   z.strictObject({ action: z.literal('reject'), candidateId: z.uuid().optional() })
 ])
+/** 配布物の抽出とタイトル生成に使う Claude モデルの既定値。 */
+export const DEFAULT_EXTRACTION_MODEL = 'claude-sonnet-5-6' as const
+/** 管理画面で選べる候補。これ以外のモデル ID も形式が正しければ保存できる。 */
+export const EXTRACTION_MODEL_PRESETS = ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6'] as const
+export const ExtractionModelSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/)
+export type ExtractionModel = z.infer<typeof ExtractionModelSchema>
 export const WebhookConfigurationSchema = z.object({
   configured: z.boolean(),
   queueConfigured: z.boolean(),
   model: ClefModelSchema,
+  /** 配布物の抽出とタイトル生成に使う有効な Claude モデル（保存値、環境変数、既定値の順）。 */
+  extractionModel: ExtractionModelSchema,
   eventThreshold: z.number(),
   ignoreThreshold: z.number(),
   /** 選択肢項目の共通値（環境変数）。項目別の既定値の元になる。 */

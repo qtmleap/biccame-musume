@@ -98,7 +98,7 @@ export const CommentForm = ({ eventUuid, onSuccess }: CommentFormProps) => {
               title='タップで別のキャラに変える'
               className='shrink-0 rounded-full hover:opacity-80 transition-opacity'
             >
-              <Avatar className='size-14 border border-card-border'>
+              <Avatar className='bg-card dark:bg-foreground size-14 border border-card-border'>
                 <AvatarImage
                   src={character?.character?.image_url}
                   alt=''
@@ -137,7 +137,7 @@ export const CommentForm = ({ eventUuid, onSuccess }: CommentFormProps) => {
               <span
                 className={`text-xs tabular-nums ${
                   bodyValue.length >= MAX_BODY_LENGTH
-                    ? 'text-brand font-semibold'
+                    ? 'text-link-foreground font-semibold'
                     : bodyValue.length >= MAX_BODY_LENGTH - 5
                       ? 'text-warning'
                       : 'text-muted-foreground'
