@@ -328,7 +328,9 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
               <WebhookReasonRows reasons={job.reasons} className={JUDGMENT_WIDE_ROW} />
             </dl>
             {job.lastError && (
-              <p className='mt-3 text-sm text-destructive'>処理エラー: {webhookLastErrorLabel(job.lastError)}</p>
+              <p className='mt-3 break-words text-sm text-destructive'>
+                処理エラー: {webhookLastErrorLabel(job.lastError)}
+              </p>
             )}
             <p className='mt-3 text-sm text-muted-foreground'>
               AIスコアは正解率を保証しません。保留を解決する際は元投稿と内容を照合してください。
