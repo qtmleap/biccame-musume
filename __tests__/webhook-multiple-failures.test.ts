@@ -310,7 +310,18 @@ test('HTTP 400の残高不足を分類してジョブとキューログへ残し
     expect(saved.lastError).toBe(code)
     expect(saved.status).toBe('failed')
     expect(saved.candidates).toEqual([])
-    expect(log.mock.calls).toEqual([[`[webhook-queue] processing failed: ${code}`]])
+    expect(log.mock.calls).toEqual([
+      [
+        '[webhook-extraction]',
+        JSON.stringify({
+          status: 400,
+          model: 'claude-sonnet-5-6',
+          detail: 'credit_balance_too_low',
+          errorType: 'invalid_request_error'
+        })
+      ],
+      [`[webhook-queue] processing failed: ${code}`]
+    ])
     expect(retries).toEqual([60])
     expect(acknowledgements).toEqual([])
     for (const output of [String(saved.lastError), JSON.stringify(log.mock.calls)])

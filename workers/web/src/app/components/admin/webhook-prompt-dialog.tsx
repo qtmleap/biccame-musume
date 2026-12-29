@@ -12,6 +12,7 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 import { useAdminWebhookPrompt } from '@/hooks/use-admin-webhooks'
+import { useErrorToast } from '@/hooks/use-error-toast'
 
 // 表示名が保存されているIDと違うときだけ、IDを併記する（未登録のIDは表示名と同じなので重複させない）。
 const PromptVersionId = ({ version }: { version: string }) =>
@@ -99,6 +100,7 @@ export const WebhookPromptRecord = ({ questionVersion, requests, source, definit
 
 const WebhookPromptContent = ({ postId, candidateId }: { postId: string; candidateId?: string }) => {
   const prompt = useAdminWebhookPrompt(postId, candidateId)
+  useErrorToast(prompt.isError ? 'プロンプトを取得できませんでした。' : undefined, { id: 'webhook-prompt-error' })
   return (
     <DialogContent className='flex max-h-[85dvh] flex-col border-card-border sm:max-w-4xl'>
       <DialogHeader>
@@ -113,13 +115,10 @@ const WebhookPromptContent = ({ postId, candidateId }: { postId: string; candida
             プロンプトを取得しています。
           </p>
         ) : prompt.isError ? (
-          <div role='alert' className='space-y-3'>
-            <p className='text-sm text-destructive'>プロンプトを取得できませんでした。</p>
-            <Button variant='outline' className='border-card-border' onClick={() => prompt.refetch()}>
-              <RefreshCw className='size-4' />
-              再取得
-            </Button>
-          </div>
+          <Button variant='outline' className='border-card-border' onClick={() => prompt.refetch()}>
+            <RefreshCw className='size-4' />
+            再取得
+          </Button>
         ) : prompt.data === undefined ? (
           <p className='text-sm text-muted-foreground'>このバージョンのプロンプトは取得できませんでした。</p>
         ) : (

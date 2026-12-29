@@ -2,6 +2,7 @@ import { discordDeliveryResultSchema, discordTestRequestSchema } from '@biccame/
 import {
   AdminBotConfigurationRequestSchema,
   AdminBotConfigurationResponseSchema,
+  AdminBotModelsResponseSchema,
   AdminBotStatusSchema
 } from '@biccame/shared/schemas/admin-bot.dto'
 import { AdminCommentsResponseSchema } from '@biccame/shared/schemas/admin-comment.dto'
@@ -191,6 +192,12 @@ export const adminEndpoints = makeApi([
     path: '/api/admin/bot/status',
     alias: 'getAdminBotStatus',
     response: AdminBotStatusSchema
+  },
+  {
+    method: 'get',
+    path: '/api/admin/bot/models',
+    alias: 'listAdminBotModels',
+    response: AdminBotModelsResponseSchema
   },
   {
     method: 'post',

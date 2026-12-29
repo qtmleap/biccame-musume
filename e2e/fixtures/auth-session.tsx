@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { BackendSessionGate } from '@/components/auth/backend-session-gate'
+import { Toaster } from '@/components/ui/sonner'
 import { useAuth } from '@/hooks/use-auth'
 import { useBadges } from '@/hooks/use-badges'
 import { useBulkVote } from '@/hooks/use-bulk-vote'
@@ -109,6 +110,7 @@ if (root)
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <App />
+        <Toaster />
       </AuthProvider>
     </QueryClientProvider>
   )

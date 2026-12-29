@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAdminBotStatus } from '@/hooks/use-admin-bot'
 import { useAdminWebhookJobs } from '@/hooks/use-admin-webhooks'
 import { useCharacters } from '@/hooks/use-characters'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { cn } from '@/lib/utils'
 
 const SKELETON_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6'] as const
@@ -47,6 +48,9 @@ export const WebhookJobList = () => {
   const filter = useAtomValue(webhookFilterAtom)
   const changeFilter = useSetAtom(changeWebhookFilterAtom)
   const jobs = useAdminWebhookJobs(cursor, filter)
+  useErrorToast(jobs.isError ? '受信履歴を取得できませんでした。更新から再試行できます。' : undefined, {
+    id: 'webhook-job-list-error'
+  })
   const { data: characters } = useCharacters()
   const { data: botStatus } = useAdminBotStatus()
   // 一覧の未確定は投稿状態（status）の確信度なので、status の項目別しきい値で見る。
@@ -92,9 +96,8 @@ export const WebhookJobList = () => {
         </>
       }
     >
-      <div aria-live='polite' className={cn('text-sm', jobs.isError && 'mb-4')}>
+      <div aria-live='polite' className='text-sm'>
         {jobs.isPending && <p className='sr-only'>受信履歴を取得しています。</p>}
-        {jobs.isError && <p className='text-destructive'>受信履歴を取得できませんでした。更新から再試行できます。</p>}
       </div>
       <WebhookFilterToolbar filter={filter} changeFilter={changeFilter} characters={characters} />
       <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>

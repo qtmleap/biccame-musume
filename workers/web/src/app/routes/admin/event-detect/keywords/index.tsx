@@ -6,6 +6,7 @@ import { Td, TdNum, Th, ThNum } from '@/components/admin/event-detect/table-part
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { useEventDetectKeywords, useSetEventDetectKeywords } from '@/hooks/use-event-detect'
 import { cn } from '@/lib/utils'
 
@@ -28,6 +29,10 @@ const WordCell = ({ keyword, disabled }: Stat) => (
 const KeywordsPage = () => {
   const { data } = useEventDetectKeywords()
   const mutation = useSetEventDetectKeywords()
+  useErrorToast(mutation.isError ? '保存できませんでした' : undefined, {
+    id: 'event-detect-keywords-error',
+    description: mutation.error?.message
+  })
 
   // 切り替えた 1 語を反映した「無効の語」一覧を作って保存する
   const disabledOf = (stats: Stat[], toggled?: string) =>
@@ -40,12 +45,6 @@ const KeywordsPage = () => {
 
   return (
     <div>
-      {mutation.isError && (
-        <p role='alert' className='mb-3 text-sm text-destructive'>
-          保存できませんでした: {mutation.error.message}
-        </p>
-      )}
-
       <SectionHeading aside={`${data.keywords.length} 語`}>キーワード</SectionHeading>
       <Table>
         <TableHeader>

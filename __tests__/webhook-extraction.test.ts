@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { extractWebhookEvents, webhookProcessingErrorCode } from '@api/services/webhook-extraction'
 import type { TitleFetcher } from '@api/services/webhook-title'
+import { extractionTool } from '@biccame/shared/event-detect/extraction'
 import type { DetectPost } from '@biccame/shared/event-detect/post'
 import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
 
@@ -19,6 +20,27 @@ const post: DetectPost = {
 }
 const toolResponse = (input: unknown) => Response.json({ content: [{ type: 'tool_use', name: 'answer', input }] })
 const validInput = { events: [{ item: '限定名刺', stores: ['akiba'], characterIds: [], evidence: [post.text] }] }
+
+const logged: string[] = []
+const consoleSpies: ReturnType<typeof spyOn>[] = []
+beforeEach(() => {
+  logged.length = 0
+  consoleSpies.push(
+    spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      logged.push(args.map(String).join(' '))
+    })
+  )
+})
+afterEach(() => {
+  for (const spy of consoleSpies.splice(0)) spy.mockRestore()
+})
+
+/** ログの1行を、接頭辞を確かめてから JSON として読む。 */
+const loggedDetails = (): unknown[] =>
+  logged.map((line) => {
+    expect(line.startsWith('[webhook-extraction] ')).toBe(true)
+    return JSON.parse(line.slice('[webhook-extraction] '.length))
+  })
 
 /** 失敗理由へ漏れてはいけない値をすべて並べた文字列。 */
 const leaky = `${env.ANTHROPIC_AUTH_TOKEN} ${env.ANTHROPIC_BASE_URL} ${post.text}`
@@ -60,6 +82,22 @@ const cases: { name: string; code: string; fetcher: TitleFetcher }[] = [
     name: 'Anthropicの原因を絞れない不正リクエスト',
     code: 'extraction_http_400:invalid_request_error',
     fetcher: failWith(400, anthropicError('invalid_request_error', `tools.0: Input should be valid ${leaky}`))
+  },
+  {
+    name: 'Anthropicのツールのスキーマの拒否',
+    code: 'extraction_http_400:invalid_tool_schema',
+    fetcher: failWith(
+      400,
+      anthropicError('invalid_request_error', `tools.0.custom.input_schema: JSON schema is invalid ${leaky}`)
+    )
+  },
+  {
+    name: 'Anthropicの非対応の項目',
+    code: 'extraction_http_400:unsupported_parameter',
+    fetcher: failWith(
+      400,
+      anthropicError('invalid_request_error', `metadata.foo: Extra inputs are not permitted ${leaky}`)
+    )
   },
   {
     name: 'Anthropicのモデル名だけのnot_found_error',
@@ -224,8 +262,97 @@ for (const scenario of cases) {
       expect(code).not.toContain(post.text)
     }
     expect(calls).toHaveLength(1)
+    // HTTP の失敗だけを1行残し、送った値はどの欄にも残さない
+    expect(logged).toHaveLength(scenario.code.startsWith('extraction_http_') ? 1 : 0)
+    for (const secret of [env.ANTHROPIC_AUTH_TOKEN, 'synthetic-model.example.test', post.text])
+      expect(logged.join('\n')).not.toContain(secret)
   })
 }
+
+test('HTTPエラーのログは固定の欄と識別子だけを残す', async () => {
+  const response = Response.json(
+    {
+      error: {
+        type: 'invalid_request_error',
+        code: 'invalid_function_parameters',
+        param: 'tools[0].function.parameters',
+        message: `Invalid schema for function 'answer' ${leaky}`
+      }
+    },
+    { status: 400, headers: { 'x-private-header': 'synthetic-private-header' } }
+  )
+  await expect(extractWebhookEvents(env, post, async () => response, 'claude-opus-5-6')).rejects.toThrow(
+    'extraction_http_400:invalid_tool_schema'
+  )
+  expect(loggedDetails()).toEqual([
+    {
+      status: 400,
+      model: 'claude-opus-5-6',
+      detail: 'invalid_tool_schema',
+      errorType: 'invalid_request_error',
+      errorCode: 'invalid_function_parameters',
+      errorParam: 'tools[0].function.parameters'
+    }
+  ])
+})
+
+test('識別子の形をした秘密の値や投稿の本文も、ログの欄から落とす', async () => {
+  const asciiPost: DetectPost = { ...post, text: 'Limited_card giveaway' }
+  for (const error of [
+    { type: env.ANTHROPIC_AUTH_TOKEN, code: 'synthetic-model.example.test', param: 'Limited_card' },
+    { type: `key.${env.ANTHROPIC_AUTH_TOKEN}`, code: env.ANTHROPIC_AUTH_TOKEN.toUpperCase(), param: 'private-token' },
+    { type: env.ANTHROPIC_BASE_URL, code: 'two words', param: 'x'.repeat(81) },
+    { type: 1, code: null, param: ['tools'] }
+  ]) {
+    logged.length = 0
+    await expect(
+      extractWebhookEvents(env, asciiPost, async () => Response.json({ error }, { status: 400 }))
+    ).rejects.toThrow('extraction_http_400')
+    expect(loggedDetails()).toEqual([{ status: 400, model: DEFAULT_EXTRACTION_MODEL }])
+  }
+})
+
+test('送信するツールのスキーマには、どの接続先でも通る語だけを使う', async () => {
+  const bodies: string[] = []
+  await extractWebhookEvents(env, post, async (_url, init) => {
+    bodies.push(String(init.body))
+    return toolResponse(validInput)
+  })
+  const { tools } = JSON.parse(bodies[0])
+  expect(tools).toEqual([extractionTool])
+  // properties の直下は項目名なので、スキーマの語としては数えない
+  const keywords = (schema: object): string[] =>
+    Object.entries(schema).flatMap(([key, value]) => [
+      key,
+      ...(key === 'properties' ? Object.values(value).flatMap((entry) => keywords(Object(entry))) : []),
+      ...(key === 'items' ? keywords(value) : [])
+    ])
+  expect([...new Set(keywords(extractionTool.input_schema))].sort()).toEqual([
+    'additionalProperties',
+    'enum',
+    'items',
+    'properties',
+    'required',
+    'type'
+  ])
+})
+
+test('スキーマから外した件数・長さ・重複の制約は、受信後の検証で拒否する', async () => {
+  const [event] = validInput.events
+  for (const [events, code] of [
+    [Array.from({ length: 21 }, () => event), 'extraction_invalid_response'],
+    [[{ ...event, item: 'あ'.repeat(201) }], 'extraction_invalid_response'],
+    [[{ ...event, evidence: [] }], 'extraction_invalid_response'],
+    [[{ ...event, evidence: Array.from({ length: 21 }, () => post.text) }], 'extraction_invalid_response'],
+    [[{ ...event, stores: ['akiba', 'akiba'] }], 'extraction_invalid_store'],
+    [[{ ...event, characterIds: ['akiba', 'akiba'] }], 'extraction_invalid_store']
+  ] as const) {
+    const failed = await extractWebhookEvents(env, post, async () => toolResponse({ events })).catch(
+      (error: unknown) => error
+    )
+    expect(webhookProcessingErrorCode(failed)).toBe(code)
+  }
+})
 
 /** chunks を順に返す本文の応答。取り消しを記録し、onEnd が無ければ最後で閉じる。 */
 const streamed = (chunks: Uint8Array[], onEnd?: (controller: ReadableStreamDefaultController<Uint8Array>) => void) => {

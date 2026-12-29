@@ -66,6 +66,8 @@ export const EXTRACTION_HTTP_ERROR_DETAILS = [
   'context_length_exceeded',
   'invalid_api_key',
   'content_filtered',
+  'invalid_tool_schema',
+  'unsupported_parameter',
   'invalid_request_error',
   'authentication_error',
   'permission_error',
@@ -102,7 +104,11 @@ const SPECIFIC_ERROR_DETAILS = new Map<string, ExtractionHttpErrorDetail>([
   ['invalid_api_key', 'invalid_api_key'],
   ['content_filtered', 'content_filtered'],
   ['content_filter', 'content_filtered'],
-  ['content_policy_violation', 'content_filtered']
+  ['content_policy_violation', 'content_filtered'],
+  ['invalid_tool_schema', 'invalid_tool_schema'],
+  ['invalid_function_parameters', 'invalid_tool_schema'],
+  ['unsupported_parameter', 'unsupported_parameter'],
+  ['unknown_parameter', 'unsupported_parameter']
 ])
 
 /** 大まかな種類だけを表す標準の type。 */
@@ -147,6 +153,26 @@ const MESSAGE_ERROR_DETAILS: readonly { pattern: RegExp; detail: ExtractionHttpE
   { pattern: /invalid x-api-key|invalid api key|incorrect api key|api key is invalid/i, detail: 'invalid_api_key' }
 ]
 
+/**
+ * 不正リクエストの原因の絞り込み。MESSAGE_ERROR_DETAILS のどれにも当たらず、種類が invalid_request_error か不明のときだけ使う。
+ * スキーマのキーワードを指す文は「Extra inputs are not permitted」を含むことがあるため、スキーマを先に調べる。
+ */
+const REQUEST_ERROR_DETAILS: readonly { pattern: RegExp; detail: ExtractionHttpErrorDetail }[] = [
+  {
+    pattern: /(?:unsupported|unknown|unrecognized) (?:request )?(?:parameter|argument|field)/i,
+    detail: 'unsupported_parameter'
+  },
+  {
+    pattern:
+      /input_schema|json[ _]?schema|(?:tool|function|invalid|unsupported) schema|schema (?:for (?:tool|function)|is (?:invalid|not (?:valid|supported)))|(?:property|keyword|constraint)\s+['"`]?(?:uniqueItems|maxItems|minItems|maxLength|minLength|additionalProperties)\b/i,
+    detail: 'invalid_tool_schema'
+  },
+  {
+    pattern: /extra inputs are not permitted|(?:is|are) not supported (?:for|by|with|on) this model/i,
+    detail: 'unsupported_parameter'
+  }
+]
+
 /** Anthropic の not_found_error は、モデルが無いとき「model: <モデル名>」とだけ返す。 */
 const MISSING_MODEL_PATTERN = /^model:\s*\S+/i
 
@@ -173,7 +199,9 @@ const classifyErrorMessage = (
   const matched = MESSAGE_ERROR_DETAILS.find(
     ({ pattern, detail }) => pattern.test(message) || (detail === 'model_not_found' && missingModel)
   )
-  return matched?.detail
+  if (matched !== undefined) return matched.detail
+  if (standardDetail !== undefined && standardDetail !== 'invalid_request_error') return undefined
+  return REQUEST_ERROR_DETAILS.find(({ pattern }) => pattern.test(message))?.detail
 }
 
 /**
@@ -201,6 +229,59 @@ export const classifyExtractionHttpError = (payload: unknown): ExtractionHttpErr
 
   const messageDetail = classifyErrorMessage(error.message.slice(0, MAX_ERROR_MESSAGE_LENGTH), standardDetail)
   return messageDetail === undefined ? standardDetail : messageDetail
+}
+
+/** ログに残してよい error.type / error.code の許可一覧。未知の値（秘密やホスト名・投稿本文の混入）は残さない。 */
+const ALLOWED_ERROR_IDENTIFIERS: ReadonlySet<string> = new Set([
+  ...SPECIFIC_ERROR_DETAILS.keys(),
+  ...STANDARD_ERROR_DETAILS.keys(),
+  'bad_request_error',
+  'server_error',
+  'service_unavailable_error',
+  'timeout_error',
+  'invalid_request',
+  'invalid_function_parameters',
+  'unsupported_value',
+  'invalid_value',
+  'missing_required_parameter',
+  'unknown_parameter',
+  'invalid_type',
+  'array_above_max_length',
+  'rate_limit_exceeded'
+])
+
+const HTTP_STATUS_CODE_PATTERN = /^[1-5]\d{2}$/
+
+/** ログに残してよい error.param のパス。抽出 API へ送る既知のパラメータ名とスキーマ階層だけを許す。 */
+const ALLOWED_ERROR_PARAM_PATTERN =
+  /^(?:model|max_tokens|system|messages|tools|tool_choice|temperature|top_p|metadata|stream|thinking|output_config|anthropic-version|x-api-key|authorization)(?:(?:\[\d{1,2}\]|\.\d{1,2}|\.(?:role|content|type|name|description|function|parameters|input_schema|properties|items|required|enum|additionalProperties|uniqueItems|maxItems|minItems|maxLength|minLength|events|item|stores|characterIds|evidence))){0,8}$/
+
+const allowedErrorIdentifier = (value: unknown): string | undefined => {
+  const keyword = errorKeyword(value)
+  if (keyword === undefined) return undefined
+  return ALLOWED_ERROR_IDENTIFIERS.has(keyword) || HTTP_STATUS_CODE_PATTERN.test(keyword) ? keyword : undefined
+}
+
+const allowedErrorParam = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return ALLOWED_ERROR_PARAM_PATTERN.test(trimmed) ? trimmed : undefined
+}
+
+export type ExtractionHttpErrorIdentifiers = {
+  errorType: string | undefined
+  errorCode: string | undefined
+  errorParam: string | undefined
+}
+
+/** HTTP エラーの応答から許可済みの error.type / code / param だけを取り出す。メッセージや未知の識別子は読まない。 */
+export const extractionHttpErrorIdentifiers = (payload: unknown): ExtractionHttpErrorIdentifiers => {
+  const error = isRecord(payload) && isRecord(payload.error) ? payload.error : {}
+  return {
+    errorType: allowedErrorIdentifier(error.type),
+    errorCode: allowedErrorIdentifier(error.code),
+    errorParam: allowedErrorParam(error.param)
+  }
 }
 
 const EXTRACTION_HTTP_ERROR_PATTERN = /^extraction_http_([1-5]\d{2})(?::([a-z_]+))?$/

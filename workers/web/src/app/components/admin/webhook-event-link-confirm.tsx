@@ -1,5 +1,6 @@
 import type { WebhookLinkedEvent } from '@biccame/shared/schemas/webhook.dto'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
+import { toast } from 'sonner'
 import {
   LINK_ASK_ACTION,
   LINK_ASK_CANCEL,
@@ -31,7 +32,7 @@ type Props = {
 /**
  * 連携先の提案を「このイベントですか？」と確認する段階。DialogContent の中身だけを描く(外側は webhook-event-link-dialog.tsx)。
  * 連携は「このイベントと連携する」を押すまで一切行わない。開くだけ・「別のイベントを選ぶ」・キャンセルでは API を呼ばない。
- * 成功したら閉じ、失敗したら閉じずに文を出して押し直せる。二重送信は submitLinkedEvent が防ぐ。
+ * 成功したら閉じ、失敗したら閉じずにトーストで知らせ、押し直せる。二重送信は submitLinkedEvent が防ぐ。
  */
 export const WebhookEventLinkConfirm = ({
   suggestion,
@@ -43,15 +44,13 @@ export const WebhookEventLinkConfirm = ({
   onClose,
   onChooseOther
 }: Props) => {
-  const [failed, setFailed] = useState(false)
   const busy = useRef(false)
   const ask = webhookLinkAsk(suggestion, { replacing, ended })
   const submit = async () => {
-    setFailed(false)
     const outcome = await submitLinkedEvent(busy, { canLink, isPending, eventId: suggestion.eventId, onLink })
     const result = linkAskResult(outcome)
     if (result.close) onClose()
-    else setFailed(result.failed)
+    else if (result.failed) toast.error(LINK_ASK_FAILED, { id: 'webhook-event-link-error' })
   }
   return (
     <>
@@ -62,11 +61,6 @@ export const WebhookEventLinkConfirm = ({
           <span className='mt-1 block'>{ask.detail}</span>
         </DialogDescription>
       </DialogHeader>
-      {failed && (
-        <p role='alert' className='text-sm text-destructive'>
-          {LINK_ASK_FAILED}
-        </p>
-      )}
       <DialogFooter>
         <Button type='button' variant='outline' className='border-card-border' onClick={onClose} disabled={isPending}>
           {LINK_ASK_CANCEL}

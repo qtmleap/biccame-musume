@@ -14,6 +14,7 @@ import { createRoot } from 'react-dom/client'
 import { Route as NewEventRoute } from '@/routes/admin/events/new/index'
 import { Route as EventsRoute } from '@/routes/events/index'
 import { PaginatedEventGrid } from '@/components/events/paginated-event-grid'
+import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEvent, useEventOrNull } from '@/hooks/use-events'
 import type { Event } from '@biccame/shared/schemas/event.dto'
@@ -109,6 +110,7 @@ createRoot(container).render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   </Provider>

@@ -33,6 +33,7 @@ import {
   useResolveAdminWebhookJob,
   useRetryAdminWebhookJob
 } from '@/hooks/use-admin-webhooks'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { cn } from '@/lib/utils'
 
 type ConfirmAction = 'notification' | 'reject' | 'rejudge'
@@ -73,6 +74,23 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
     selected === undefined ? (firstDetected === undefined ? parentJob?.candidates[0] : firstDetected) : selected
   const job = active === undefined ? parentJob : { ...active, candidates: [] }
   const candidateSelection = active === undefined ? {} : { candidateId: active.eventUUID }
+  // 取得の失敗と、選択中の候補（無ければ投稿）に記録されたエラーはトーストで知らせる。
+  const errorKey = `${postId}:${active === undefined ? 'post' : active.eventUUID}`
+  useErrorToast(jobQuery.isError ? '受信詳細を取得できませんでした。更新から再試行できます。' : undefined, {
+    id: `webhook-job-detail-error:${postId}`
+  })
+  useErrorToast(job?.lastError ? `処理エラー: ${webhookLastErrorLabel(job.lastError)}` : undefined, {
+    id: `webhook-job-last-error:${errorKey}`,
+    duration: 8000
+  })
+  useErrorToast(job?.notificationError ? `通知エラー: ${job.notificationError}` : undefined, {
+    id: `webhook-job-notification-error:${errorKey}`,
+    duration: 8000
+  })
+  useErrorToast(job?.notificationStatus === 'unknown' ? notificationRetryWarning('unknown') : undefined, {
+    id: `webhook-job-notification-unknown:${errorKey}`,
+    duration: 10000
+  })
   // 回答に店舗・ビッカメ娘の質問が無い旧版の保存データでも表に出せるよう、判定結果（登録候補、無ければ下書き）の関連先を渡す。
   const outcome =
     job === undefined
@@ -177,9 +195,6 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
     >
       <div aria-live='polite' className='mb-4 text-sm'>
         {jobQuery.isPending && <p className='text-muted-foreground'>受信詳細を取得しています。</p>}
-        {jobQuery.isError && (
-          <p className='text-destructive'>受信詳細を取得できませんでした。更新から再試行できます。</p>
-        )}
       </div>
       <div className='mb-6 flex flex-wrap gap-2'>
         {/* 先頭ボタンは常に同じ場所に出し、登録済みのときだけ意味を「編集」に切り替える。どちらも遷移だけで受信ジョブの状態は変えないため、常に開ける。 */}
@@ -327,11 +342,6 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
               </BotSettingRow>
               <WebhookReasonRows reasons={job.reasons} className={JUDGMENT_WIDE_ROW} />
             </dl>
-            {job.lastError && (
-              <p className='mt-3 break-words text-sm text-destructive'>
-                処理エラー: {webhookLastErrorLabel(job.lastError)}
-              </p>
-            )}
             <p className='mt-3 text-sm text-muted-foreground'>
               AIスコアは正解率を保証しません。保留を解決する際は元投稿と内容を照合してください。
             </p>
@@ -347,12 +357,6 @@ export const WebhookJobDetail = ({ postId }: { postId: string }) => {
               </BotSettingRow>
               <BotSettingRow label='メッセージID'>{job.notificationId ? job.notificationId : '記録なし'}</BotSettingRow>
             </dl>
-            {job.notificationError && (
-              <p className='mt-3 text-sm text-destructive'>通知エラー: {job.notificationError}</p>
-            )}
-            {job.notificationStatus === 'unknown' && (
-              <p className='mt-3 text-sm text-destructive'>{notificationRetryWarning('unknown')}</p>
-            )}
           </section>
         </div>
       )}

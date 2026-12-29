@@ -7,6 +7,7 @@ import { EventForm } from '@/components/admin/event-form'
 import { LoadingFallback } from '@/components/common/loading-fallback'
 import { Button } from '@/components/ui/button'
 import { useCreateEventWithWebhookLink } from '@/hooks/use-create-event-with-webhook-link'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { useEventOrNull } from '@/hooks/use-events'
 import { toCopyFormValues, toFormValuesFromQuery } from '@/lib/event-form'
 import { ADMIN_LABELS } from '@/locales/app.content'
@@ -16,6 +17,7 @@ const NewEventContent = () => {
   const search = useSearch({ from: '/admin/events/new/' })
   const [newUuid] = useState(() => uuidv4())
   const { data: copySource, isPending, isError, refetch } = useEventOrNull(search.from ?? '')
+  useErrorToast(isError ? 'コピー元イベントの取得に失敗しました' : undefined, { id: 'event-copy-source-error' })
   // 受信詳細から開いたとき（webhookPostId あり）だけ、作成したイベントをその受信ジョブへ紐付ける。
   const webhookLink = search.webhookPostId === undefined ? undefined : { postId: search.webhookPostId }
   const { submit: submitWithWebhookLink } = useCreateEventWithWebhookLink(
@@ -30,8 +32,8 @@ const NewEventContent = () => {
   if (isPending) return <LoadingFallback />
   if (isError) {
     return (
-      <div className='mx-auto max-w-6xl px-4 py-12 text-center' role='alert'>
-        <p>コピー元イベントの取得に失敗しました</p>
+      <div className='mx-auto max-w-6xl px-4 py-12 text-center'>
+        <p className='text-muted-foreground'>コピー元イベントを読み込めていません</p>
         <Button className='mt-4' variant='outline' onClick={() => refetch()}>
           再試行
         </Button>

@@ -3,6 +3,7 @@ import {
   classifyExtractionHttpError,
   EXTRACTION_HTTP_ERROR_DETAILS,
   extractionHttpErrorCode,
+  extractionHttpErrorIdentifiers,
   parseExtractionHttpErrorCode
 } from '@biccame/shared/domain/webhook-failure'
 
@@ -48,6 +49,54 @@ test('HTTPエラーの分類は固定語だけを返す', () => {
   expect(classifyExtractionHttpError(anthropicError('invalid_request_error', 'model: claude-haiku-5-5'))).toBe(
     'invalid_request_error'
   )
+})
+
+test('不正リクエストのメッセージから、ツールのスキーマと非対応の項目を見分ける', () => {
+  for (const [message, detail] of [
+    ['tools.0.custom.input_schema: JSON schema is invalid', 'invalid_tool_schema'],
+    ["Invalid schema for function 'answer'", 'invalid_tool_schema'],
+    ["For 'array' type, property 'uniqueItems' is not supported", 'invalid_tool_schema'],
+    // スキーマの語を指す文は、非対応の項目よりスキーマを優先する
+    ['tools.0.input_schema.maxItems: Extra inputs are not permitted', 'invalid_tool_schema'],
+    ['metadata.foo: Extra inputs are not permitted', 'unsupported_parameter'],
+    ["Unsupported parameter: 'max_tokens'", 'unsupported_parameter'],
+    ['tool_choice: type "tool" and "any" are not supported for this model.', 'unsupported_parameter'],
+    // 既存の分類と、原因を絞れない文は変えない
+    ['model is not supported', 'model_not_found'],
+    ['tools.0: Input should be valid', 'invalid_request_error'],
+    ['messages: at least one message is required', 'invalid_request_error']
+  ] as const)
+    expect(classifyExtractionHttpError(anthropicError('invalid_request_error', message)), message).toBe(detail)
+
+  for (const code of ['invalid_function_parameters', 'invalid_tool_schema'])
+    expect(classifyExtractionHttpError({ error: { type: 'invalid_request_error', code } })).toBe('invalid_tool_schema')
+  expect(classifyExtractionHttpError({ error: { type: 'invalid_request_error', code: 'unknown_parameter' } })).toBe(
+    'unsupported_parameter'
+  )
+  // 種類が不正リクエスト以外と分かっているときは、スキーマに触れた文でも上書きしない
+  for (const type of ['api_error', 'authentication_error', 'not_found_error'] as const)
+    expect(classifyExtractionHttpError(anthropicError(type, 'failed to load input_schema'))).toBe(type)
+})
+
+test('識別子は type・code・param だけを、安全な形のときに限って返す', () => {
+  expect(
+    extractionHttpErrorIdentifiers({
+      error: { type: 'invalid_request_error', code: '400', param: 'tools[0].input_schema', message: 'secret' }
+    })
+  ).toEqual({ errorType: 'invalid_request_error', errorCode: '400', errorParam: 'tools[0].input_schema' })
+  const none = { errorType: undefined, errorCode: undefined, errorParam: undefined }
+  for (const payload of [
+    undefined,
+    null,
+    'invalid_request_error',
+    [],
+    {},
+    { error: 'invalid_request_error' },
+    { error: { type: 'two words', code: 'https://example.test/', param: '限定名刺' } },
+    { error: { type: '', code: 400, param: 'x'.repeat(81) } },
+    { error: { type: 'line\nbreak', code: 'user@example.test', param: {} } }
+  ])
+    expect(extractionHttpErrorIdentifiers(payload), JSON.stringify(payload)).toEqual(none)
 })
 
 test('想定した形でない応答は分類しない', () => {

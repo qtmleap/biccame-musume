@@ -14,7 +14,9 @@ for (const failure of ['500', 'network'])
       failure === 'network' ? route.abort() : route.fulfill({ status: 500, json: { message: 'failed' } })
     )
     await page.goto('/e2e/event-state/index.html?path=/admin/events/new/?from=550e8400-e29b-41d4-a716-446655440000')
-    await expect(page.getByText('コピー元イベントの取得に失敗しました')).toBeVisible()
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: 'コピー元イベントの取得に失敗しました' })
+    ).toBeVisible()
     await expect(page.getByRole('heading', { name: 'イベント新規登録' })).toHaveCount(0)
     await page.route('**/api/events/550e8400-e29b-41d4-a716-446655440000', (route) =>
       route.fulfill({ status: 404, json: { message: 'not found' } })
