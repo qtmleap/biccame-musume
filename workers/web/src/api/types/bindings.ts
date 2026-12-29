@@ -7,6 +7,12 @@ import type { VerifyFirebaseAuthEnv } from '@hono/firebase-auth'
 import type { JwtVariables } from 'hono/jwt'
 import type { JWTPayload } from 'hono/utils/jwt/types'
 
+/** Cloudflare Secrets Store のバインディング（SecretsStoreSecret と構造的に互換） */
+export type SecretStoreBinding = { get: () => Promise<string> }
+
+/** 従来の Worker secret（文字列）と Secrets Store のバインディングのどちらでも受け取れる秘密値 */
+export type SecretValue = string | SecretStoreBinding
+
 /**
  * Cloudflare Workersの環境変数の型定義
  */
@@ -45,9 +51,9 @@ export type Bindings = VerifyFirebaseAuthEnv & {
   /** Workers AI */
   AI: Ai
   /** 配布イベント抽出とタイトル生成のClaude接続先（secret。未設定なら抽出は失敗し、登録しない） */
-  ANTHROPIC_BASE_URL?: string
+  ANTHROPIC_BASE_URL?: SecretValue
   /** 同・認証トークン（secret） */
-  ANTHROPIC_AUTH_TOKEN?: string
+  ANTHROPIC_AUTH_TOKEN?: SecretValue
   /** X Webhook の生本文署名用シークレット */
   WEBHOOK_SECRET_KEY?: string
   EVENT_DETECTION_QUEUE?: Queue<{ postId: string } | SocialQueueMessage>
