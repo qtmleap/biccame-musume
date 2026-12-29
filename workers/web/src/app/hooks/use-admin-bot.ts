@@ -19,6 +19,22 @@ export const useAdminBotStatus = () =>
     refetchOnWindowFocus: false
   })
 
+export const ADMIN_BOT_MODELS_QUERY_KEY = ['admin', 'bot', 'models'] as const
+
+/** ゲートウェイで使えるモデルの一覧。enabled のとき（編集中）だけ取得する。 */
+export const useAdminBotModels = (enabled: boolean) =>
+  useQuery({
+    queryKey: ADMIN_BOT_MODELS_QUERY_KEY,
+    queryFn: () => client.listAdminBotModels(),
+    enabled,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    networkMode: 'always',
+    meta: { persist: false }
+  })
+
 export const useAdminBotTest = () =>
   useMutation({
     mutationFn: () => client.testAdminBotNotification({ requestId: crypto.randomUUID() }),

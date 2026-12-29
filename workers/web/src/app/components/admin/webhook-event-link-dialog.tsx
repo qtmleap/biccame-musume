@@ -3,6 +3,7 @@ import type { WebhookLinkedEvent } from '@biccame/shared/schemas/webhook.dto'
 import dayjs from 'dayjs'
 import { Link2, RefreshCw, Search } from 'lucide-react'
 import { useReducer, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { WebhookEventLinkConfirm } from '@/components/admin/webhook-event-link-confirm'
 import {
   linkableWebhookEvents,
@@ -31,6 +32,7 @@ import {
   DialogTrigger
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { useAdminEventOptions } from '@/hooks/use-events'
 import { cn } from '@/lib/utils'
 
@@ -121,7 +123,9 @@ export const WebhookEventLinkSearch = ({
 }: SearchProps) => {
   const eventsQuery = useAdminEventOptions()
   const [state, dispatch] = useReducer(reduceWebhookEventSearch, INITIAL_WEBHOOK_EVENT_SEARCH)
-  const [failed, setFailed] = useState(false)
+  useErrorToast(eventsQuery.isError ? 'イベントを取得できませんでした。' : undefined, {
+    id: 'webhook-event-link-events-error'
+  })
   const submitting = useRef(false)
   // 管理用の全イベントのうち、連携できるもの(投稿の時点で終わっていない、対象の店舗のもの)だけを選択肢にする。見えないイベントへは連携できない。
   const events = eventsQuery.data === undefined ? [] : linkableWebhookEvents(eventsQuery.data, scope)
@@ -130,12 +134,11 @@ export const WebhookEventLinkSearch = ({
   const submit = async () => {
     if (blocked || selected === undefined || submitting.current) return
     submitting.current = true
-    setFailed(false)
     try {
       await onLink(selected.uuid)
       onClose()
     } catch {
-      setFailed(true)
+      toast.error('連携に失敗しました。内容を確認して再試行してください。', { id: 'webhook-event-link-error' })
     } finally {
       submitting.current = false
     }
@@ -165,10 +168,7 @@ export const WebhookEventLinkSearch = ({
           <Input
             id='webhook-link-search'
             value={state.search}
-            onChange={(event) => {
-              dispatch({ type: 'search', value: event.target.value })
-              setFailed(false)
-            }}
+            onChange={(event) => dispatch({ type: 'search', value: event.target.value })}
             placeholder='イベント名・店舗・ビッカメ娘・開始日'
             // 他の Input と同じ見た目（灰色の枠と 3px のリング）に揃える。ただしフォームが overflow-hidden で外側のリングが切れるため、リングだけ内側に描く。
             className='focus-visible:ring-inset'
@@ -180,37 +180,21 @@ export const WebhookEventLinkSearch = ({
             イベントを取得しています。
           </p>
         ) : eventsQuery.isError ? (
-          <div role='alert' className='space-y-2'>
-            <p className='text-sm text-destructive'>イベントを取得できませんでした。</p>
-            <Button
-              type='button'
-              variant='outline'
-              className='border-card-border'
-              onClick={() => eventsQuery.refetch()}
-            >
-              <RefreshCw className='size-4' />
-              再取得
-            </Button>
-          </div>
+          <Button type='button' variant='outline' className='border-card-border' onClick={() => eventsQuery.refetch()}>
+            <RefreshCw className='size-4' />
+            再取得
+          </Button>
         ) : (
           <WebhookEventSearchResults
             events={events}
             state={state}
             disabled={isPending}
-            onSelect={(id) => {
-              dispatch({ type: 'select', id })
-              setFailed(false)
-            }}
+            onSelect={(id) => dispatch({ type: 'select', id })}
           />
         )}
         <p aria-live='polite' className='text-sm text-muted-foreground'>
           {selected === undefined ? '連携先を選択してください。' : `選択中：${selected.title}`}
         </p>
-        {failed && (
-          <p role='alert' className='text-sm text-destructive'>
-            連携に失敗しました。内容を確認して再試行してください。
-          </p>
-        )}
         <DialogFooter>
           <Button type='button' variant='outline' className='border-card-border' onClick={onClose} disabled={isPending}>
             キャンセル

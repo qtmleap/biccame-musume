@@ -127,6 +127,6 @@ export const useResolveAdminWebhookJob = () => {
         queryClient.invalidateQueries({ queryKey: ['admin-events'] })
       ])
     },
-    onError: () => toast.error('保留を解決できませんでした')
+    onError: () => toast.error('保留を解決できませんでした', { id: 'webhook-event-link-error' })
   })
 }

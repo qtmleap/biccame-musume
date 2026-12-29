@@ -1,6 +1,6 @@
 import { CatchBoundary, createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { isAxiosError } from 'axios'
-import { AlertCircle, ArrowLeft } from 'lucide-react'
+import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { Suspense } from 'react'
 import { z } from 'zod'
 import { EventDetectNav } from '@/components/admin/event-detect/nav'
@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/admin/event-detect/section'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useErrorToast } from '@/hooks/use-error-toast'
 
 const ServerErrorSchema = z.object({ error: z.string().nonempty() })
 
@@ -20,15 +21,20 @@ const describe = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error)
 }
 
-const ViewerError = ({ error }: { error: unknown }) => (
-  <div className='flex items-start gap-3 rounded-lg border border-destructive/40 p-4'>
-    <AlertCircle className='mt-0.5 size-5 shrink-0 text-destructive' />
-    <div className='min-w-0'>
-      <p className='font-medium text-foreground'>読み込めませんでした</p>
-      <p className='mt-1 text-sm break-words text-muted-foreground'>{describe(error)}</p>
+/** エラーの内容はトーストで知らせ、画面には再読み込みの操作だけを残す */
+const ViewerError = ({ error }: { error: unknown }) => {
+  useErrorToast('読み込めませんでした', { id: 'event-detect-load-error', description: describe(error) })
+
+  return (
+    <div className='rounded-lg border p-6 text-center'>
+      <p className='text-sm text-muted-foreground'>表示できるデータがありません</p>
+      <Button className='mt-4' variant='outline' onClick={() => window.location.reload()}>
+        <RefreshCw className='size-4' />
+        再読み込み
+      </Button>
     </div>
-  </div>
-)
+  )
+}
 
 const ViewerSkeleton = () => (
   <div className='space-y-3' aria-busy='true'>

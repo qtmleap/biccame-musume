@@ -33,6 +33,8 @@ export const isAllowedAnthropicBaseUrl = (baseUrl: string, environment: string |
 
 export const anthropicMessagesUrl = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/v1/messages`
 
+export const anthropicModelsUrl = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/v1/models`
+
 /**
  * リダイレクトを追わずに送る（追うと x-api-key が転送先へ渡る）。
  * 失敗応答（3xx を含む）の本文は読まないので、Workers の同時接続枠を占有しないようにここで破棄する。

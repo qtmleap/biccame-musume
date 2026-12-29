@@ -6,6 +6,7 @@ import { BotSettingsLayout } from '@/components/admin/bot-settings-layout'
 import { EventListPagination } from '@/components/admin/event-list-pagination'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { useAdminWebhookEvents } from '@/hooks/use-events'
 import { cn } from '@/lib/utils'
 import { EVENT_CATEGORY_LABELS } from '@/locales/app.content'
@@ -18,6 +19,7 @@ export const EventPostList = () => {
   const [page, setPage] = useState(1)
   const totalPages = events.data ? Math.ceil(events.data.length / PAGE_SIZE) : 0
   const effectivePage = Math.min(page, Math.max(totalPages, 1))
+  useErrorToast(events.isError ? 'イベントを取得できませんでした' : undefined, { id: 'admin-webhook-events-error' })
 
   return (
     <BotSettingsLayout
@@ -31,7 +33,7 @@ export const EventPostList = () => {
     >
       <div aria-live='polite' className='text-sm'>
         {events.isPending && <p className='text-muted-foreground'>イベントを取得しています。</p>}
-        {events.isError && <p className='text-destructive'>イベントを取得できませんでした。更新から再試行できます。</p>}
+        {events.isError && <p className='py-8 text-center text-muted-foreground'>「更新」から再試行できます。</p>}
         {events.isSuccess && events.data.length === 0 && (
           <p className='py-8 text-center text-muted-foreground'>Webhookから作成されたイベントはありません。</p>
         )}

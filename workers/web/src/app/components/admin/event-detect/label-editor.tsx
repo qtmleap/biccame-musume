@@ -2,6 +2,7 @@ import type { LabelRequest, PostView } from '@biccame/shared/event-detect/viewer
 import { isAxiosError } from 'axios'
 import { TYPE_LABELS } from '@/components/admin/event-detect/constants'
 import { SegmentButton } from '@/components/admin/event-detect/segment-button'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { useSetEventDetectLabel } from '@/hooks/use-event-detect'
 
 const VERDICTS: { value: LabelRequest['verdict']; label: string; tone: 'success' | 'destructive' | 'warning' }[] = [
@@ -25,6 +26,10 @@ export const LabelEditor = ({ post }: { post: PostView }) => {
   const mutation = useSetEventDetectLabel()
   const current = post.label
   const save = (label: LabelRequest | undefined) => mutation.mutate({ id: post.id, label })
+  useErrorToast(mutation.isError ? 'ラベルを保存できませんでした' : undefined, {
+    id: `event-detect-label-error-${post.id}`,
+    description: errorMessage(mutation.error)
+  })
 
   return (
     <fieldset className='min-w-0 space-y-1.5'>
@@ -65,7 +70,6 @@ export const LabelEditor = ({ post }: { post: PostView }) => {
       {/* 保存状態の行は常に確保して、表示の有無で下の要素がずれないようにする */}
       <p role='status' className='h-4 text-xs leading-4 text-muted-foreground'>
         {mutation.isPending ? '保存中…' : null}
-        {mutation.isError ? <span className='text-destructive'>{errorMessage(mutation.error)}</span> : null}
       </p>
     </fieldset>
   )

@@ -7,6 +7,7 @@ import {
   type ExtractionHttpErrorCode,
   type ExtractionHttpErrorDetail,
   extractionHttpErrorCode,
+  extractionHttpErrorIdentifiers,
   webhookExceptionName,
   webhookFailureCode
 } from '@biccame/shared/domain/webhook-failure'
@@ -102,19 +103,56 @@ const readErrorBody = async (body: ReadableStream<Uint8Array>): Promise<string |
 }
 
 /**
- * HTTP エラーの応答を固定語に分類する。本文・生の例外は保存もログもしない。
+ * HTTP エラーの応答の JSON を読む。
  * 読み取りの失敗・上限超過・JSON 以外は undefined にし、元の HTTP ステータスを別の失敗理由で隠さない。
  */
-const classifyExtractionHttpResponse = async (response: Response): Promise<ExtractionHttpErrorDetail | undefined> => {
+const readErrorPayload = async (response: Response): Promise<unknown> => {
   if (response.body === null) return undefined
   try {
     const text = await readErrorBody(response.body)
-    if (text === undefined) return undefined
-    const payload: unknown = JSON.parse(text)
-    return classifyExtractionHttpError(payload)
+    return text === undefined ? undefined : JSON.parse(text)
   } catch {
     return undefined
   }
+}
+
+/** 部分一致で「送った値を含む」とみなす最小の長さ。短い本文がどの識別子にも一致するのを防ぐ。 */
+const MIN_PRIVATE_VALUE_LENGTH = 8
+
+/** 応答側が送った値（トークン・接続先・投稿の本文）を識別子の欄へ混ぜて返しても、ログへ残さない。 */
+const withoutPrivateValue = (value: string | undefined, privateValues: readonly string[]): string | undefined => {
+  if (value === undefined) return undefined
+  const target = value.toLowerCase()
+  const leaked = privateValues
+    .map((entry) => entry.toLowerCase())
+    .some((entry) => entry.includes(target) || (entry.length >= MIN_PRIVATE_VALUE_LENGTH && target.includes(entry)))
+  return leaked ? undefined : value
+}
+
+/**
+ * HTTP エラーの応答を固定語に分類し、原因調査に要る識別子だけをログに残す。
+ * 本文・エラーメッセージ・接続先・トークン・ヘッダー・投稿の本文は保存もログもしない。
+ */
+const reportExtractionHttpError = async (
+  response: Response,
+  model: ExtractionModel,
+  privateValues: readonly string[]
+): Promise<ExtractionHttpErrorDetail | undefined> => {
+  const payload = await readErrorPayload(response)
+  const detail = classifyExtractionHttpError(payload)
+  const { errorType, errorCode, errorParam } = extractionHttpErrorIdentifiers(payload)
+  console.error(
+    '[webhook-extraction]',
+    JSON.stringify({
+      status: response.status,
+      model,
+      detail,
+      errorType: withoutPrivateValue(errorType, privateValues),
+      errorCode: withoutPrivateValue(errorCode, privateValues),
+      errorParam: withoutPrivateValue(errorParam, privateValues)
+    })
+  )
+  return detail
 }
 
 /** 抽出失敗を単一イベントとして扱わない。ツール未呼び出しだけ1回追加し、成功した抽出はDBへ固定する。 */
@@ -174,7 +212,13 @@ export const extractWebhookEvents = async (
       }
     })()
     if (!response.ok) {
-      const detail = await classifyExtractionHttpResponse(response)
+      const detail = await reportExtractionHttpError(response, model, [
+        token,
+        baseUrl,
+        new URL(baseUrl).hostname,
+        post.text,
+        ...(post.quoted?.text ? [post.quoted.text] : [])
+      ])
       throw new WebhookExtractionError(extractionHttpErrorCode(response.status, detail))
     }
     const raw = await (async () => {

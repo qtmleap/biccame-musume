@@ -4,6 +4,7 @@ import { userAtom } from '@/atoms/auth-atom'
 import { LoadingFallback } from '@/components/common/loading-fallback'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
+import { useErrorToast } from '@/hooks/use-error-toast'
 
 interface BackendSessionGateProps {
   children: ReactNode
@@ -20,11 +21,13 @@ interface BackendSessionGateProps {
 export const BackendSessionGate = ({ children }: BackendSessionGateProps) => {
   const user = useAtomValue(userAtom)
   const { backendSessionReady, backendSessionState, retryBackendSession } = useAuth()
+  const errorMessage = user && backendSessionState.status === 'error' ? backendSessionState.message : null
+  useErrorToast(errorMessage, { id: 'backend-session-error' })
 
-  if (user && backendSessionState.status === 'error') {
+  if (errorMessage !== null) {
     return (
-      <div role='alert' className='mx-auto max-w-6xl p-4 space-y-3'>
-        <p>{backendSessionState.message}</p>
+      <div className='mx-auto max-w-6xl p-4 space-y-3 text-center'>
+        <p className='text-sm text-muted-foreground'>ログイン状態を確立できていません。</p>
         <Button className='bg-brand hover:bg-brand/90 text-brand-foreground' onClick={() => void retryBackendSession()}>
           再試行
         </Button>

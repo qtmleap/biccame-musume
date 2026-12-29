@@ -6,6 +6,7 @@ import {
   EVENT_EXTRACTION_MODEL_KEY,
   webhookConfiguration
 } from '@api/services/webhook-config'
+import { listGatewayExtractionModels } from '@api/services/webhook-models'
 import type { Bindings } from '@api/types/bindings'
 import { discordDeliveryResultSchema, discordStatusSchema, discordTestRequestSchema } from '@biccame/shared/bot'
 import { resolveFieldThresholds } from '@biccame/shared/event-detect/detection'
@@ -13,6 +14,8 @@ import {
   AdminBotConfigurationErrorSchema,
   AdminBotConfigurationRequestSchema,
   AdminBotConfigurationResponseSchema,
+  AdminBotModelsErrorSchema,
+  AdminBotModelsResponseSchema,
   AdminBotStatusSchema
 } from '@biccame/shared/schemas/admin-bot.dto'
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi'
@@ -48,6 +51,29 @@ routes.openapi(
     } catch {
       return c.json({ ...common, botConnected: false, discord: null, error: 'rpc_unavailable' }, 200)
     }
+  }
+)
+routes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/admin/bot/models',
+    responses: {
+      200: {
+        description: '接続先（LLM ゲートウェイ）が返す抽出モデルの一覧',
+        content: { 'application/json': { schema: AdminBotModelsResponseSchema } }
+      },
+      503: {
+        description: '接続先が未設定、または一覧を取得できない',
+        content: { 'application/json': { schema: AdminBotModelsErrorSchema } }
+      }
+    },
+    tags: ['admin-bot']
+  }),
+  async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const result = await listGatewayExtractionModels(c.env)
+    if (!result.ok) return c.json({ error: result.error }, 503)
+    return c.json({ models: result.models }, 200)
   }
 )
 routes.openapi(

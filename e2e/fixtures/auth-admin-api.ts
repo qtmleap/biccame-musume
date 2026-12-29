@@ -321,6 +321,10 @@ export const installAdminApi = async (page: Page, { authorized }: { authorized: 
       }
       if (pathname === '/api/admin/bot/status' || pathname === '/api/admin/bot/connection')
         return json(route, state.bot)
+      if (pathname === '/api/admin/bot/models')
+        return json(route, {
+          models: [{ id: 'claude-sonnet-5-6' }, { id: 'claude-haiku-5-5' }, { id: 'claude-opus-5-6' }]
+        })
       if (pathname === '/api/admin/bot/configuration') {
         const body: AdminBotConfigurationRequest = request.postDataJSON()
         state.configurationRequests.push({ method, body })
