@@ -2,7 +2,7 @@ import type { AdminBotConfigurationRequest, AdminBotStatus } from '@biccame/shar
 import type { AdminComment } from '@biccame/shared/schemas/admin-comment.dto'
 import type { Badge } from '@biccame/shared/schemas/badge.dto'
 import type { EventDetail, EventRequest } from '@biccame/shared/schemas/event.dto'
-import { EXTRACTION_MODEL_PRESETS, type WebhookJob } from '@biccame/shared/schemas/webhook.dto'
+import type { WebhookJob } from '@biccame/shared/schemas/webhook.dto'
 import type { Page, Route } from '@playwright/test'
 import dayjs from 'dayjs'
 import { prepareProductionBuild } from './app-api-stub'
@@ -322,7 +322,9 @@ export const installAdminApi = async (page: Page, { authorized }: { authorized: 
       if (pathname === '/api/admin/bot/status' || pathname === '/api/admin/bot/connection')
         return json(route, state.bot)
       if (pathname === '/api/admin/bot/models')
-        return json(route, { models: EXTRACTION_MODEL_PRESETS.map((id) => ({ id })) })
+        return json(route, {
+          models: [{ id: 'claude-sonnet-5-6' }, { id: 'claude-haiku-5-5' }, { id: 'claude-opus-5-6' }]
+        })
       if (pathname === '/api/admin/bot/configuration') {
         const body: AdminBotConfigurationRequest = request.postDataJSON()
         state.configurationRequests.push({ method, body })
