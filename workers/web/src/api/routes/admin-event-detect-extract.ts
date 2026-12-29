@@ -1,4 +1,4 @@
-import { anthropicMessagesUrl, fetchAnthropic } from '@api/lib/anthropic-fetch'
+import { anthropicMessagesUrl, fetchAnthropic, resolveAnthropicCredentials } from '@api/lib/anthropic-fetch'
 import type { Bindings } from '@api/types/bindings'
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi'
 import { bodyLimit } from 'hono/body-limit'
@@ -38,8 +38,6 @@ export const ExtractEvaluateResponseSchema = z.object({ content: z.array(z.unkno
 const ErrorSchema = z.object({ error: z.string().nonempty() })
 
 type ExtractEvaluateFetcher = (url: string, init: RequestInit) => Promise<Response>
-
-type ProviderEnv = Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN'>
 
 /** 評価専用。ローカル開発環境かつループバック宛ての http リクエストだけを通す。 */
 const isLocalEvaluationRequest = (url: string, environment: string | undefined) => {
@@ -97,10 +95,9 @@ export const createExtractEvaluateRoutes = (
       tags: ['admin-event-detect']
     }),
     async (c) => {
-      const env: ProviderEnv = c.env
-      const baseUrl = env.ANTHROPIC_BASE_URL
-      const token = env.ANTHROPIC_AUTH_TOKEN
-      if (!baseUrl || !token) return c.json({ error: 'extraction_not_configured' }, 502)
+      const credentials = await resolveAnthropicCredentials(c.env)
+      if (credentials === undefined) return c.json({ error: 'extraction_not_configured' }, 502)
+      const { baseUrl, token } = credentials
       const signal = AbortSignal.timeout(timeoutMs)
       const response = await fetchAnthropic(fetcher, anthropicMessagesUrl(baseUrl), {
         method: 'POST',

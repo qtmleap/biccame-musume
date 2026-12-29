@@ -2,7 +2,8 @@ import {
   type AnthropicFetcher,
   anthropicModelsUrl,
   fetchAnthropic,
-  isAllowedAnthropicBaseUrl
+  isAllowedAnthropicBaseUrl,
+  resolveAnthropicCredentials
 } from '@api/lib/anthropic-fetch'
 import type { Bindings } from '@api/types/bindings'
 import type { AdminBotModel } from '@biccame/shared/schemas/admin-bot.dto'
@@ -59,11 +60,11 @@ export const listGatewayExtractionModels = async (
   env: Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN' | 'ENVIRONMENT'>,
   fetcher: AnthropicFetcher = (url, init) => fetch(url, init)
 ): Promise<GatewayExtractionModels> => {
-  const baseUrl = env.ANTHROPIC_BASE_URL
-  const token = env.ANTHROPIC_AUTH_TOKEN
+  const credentials = await resolveAnthropicCredentials(env)
   // 許可しない接続先は未設定と同じ扱いにし、トークンを送らない
-  if (!baseUrl || !token || !isAllowedAnthropicBaseUrl(baseUrl, env.ENVIRONMENT))
-    return { ok: false, error: 'models_not_configured' }
+  if (credentials === undefined || !isAllowedAnthropicBaseUrl(credentials.baseUrl, env.ENVIRONMENT))
+    return { ok: false, error: 'models_not_configured' as const }
+  const { baseUrl, token } = credentials
   try {
     const response = await fetchAnthropic(fetcher, anthropicModelsUrl(baseUrl), {
       method: 'GET',

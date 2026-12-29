@@ -230,6 +230,16 @@ ORIGIN_ALLOWLIST = "https://dev.biccame-musume.com"
 enabled = true
 head_sampling_rate = 1
 
+[[env.staging.secrets_store_secrets]]
+binding = "ANTHROPIC_BASE_URL"
+store_id = "a084290bda6a45ae8eb7fd11f9e1c49a"
+secret_name = "ANTHROPIC_BASE_URL"
+
+[[env.staging.secrets_store_secrets]]
+binding = "ANTHROPIC_AUTH_TOKEN"
+store_id = "a084290bda6a45ae8eb7fd11f9e1c49a"
+secret_name = "BICCAME_MUSUME_ANTHROPIC_AUTH_TOKEN"
+
 [env.production]
 name = "biccame-musume-prod"
 workers_dev = false

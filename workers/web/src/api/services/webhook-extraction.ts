@@ -1,4 +1,9 @@
-import { anthropicMessagesUrl, fetchAnthropic, isAllowedAnthropicBaseUrl } from '@api/lib/anthropic-fetch'
+import {
+  anthropicMessagesUrl,
+  fetchAnthropic,
+  isAllowedAnthropicBaseUrl,
+  resolveAnthropicCredentials
+} from '@api/lib/anthropic-fetch'
 import { webhookStageOf } from '@api/services/webhook-failure-stage'
 import type { TitleFetcher } from '@api/services/webhook-title'
 import type { Bindings } from '@api/types/bindings'
@@ -162,11 +167,11 @@ export const extractWebhookEvents = async (
   fetcher: TitleFetcher = (url, init) => fetch(url, init),
   model: ExtractionModel = DEFAULT_EXTRACTION_MODEL
 ): Promise<EventExtraction> => {
-  const baseUrl = env.ANTHROPIC_BASE_URL
-  const token = env.ANTHROPIC_AUTH_TOKEN
+  const credentials = await resolveAnthropicCredentials(env)
   // 許可しない接続先は未設定と同じ扱いにし、トークンを送らない
-  if (!baseUrl || !token || !isAllowedAnthropicBaseUrl(baseUrl, env.ENVIRONMENT))
+  if (credentials === undefined || !isAllowedAnthropicBaseUrl(credentials.baseUrl, env.ENVIRONMENT))
     throw new WebhookExtractionError('extraction_not_configured')
+  const { baseUrl, token } = credentials
   const body = JSON.stringify({
     model,
     max_tokens: 4096,

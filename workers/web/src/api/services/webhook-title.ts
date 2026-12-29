@@ -1,4 +1,9 @@
-import { anthropicMessagesUrl, fetchAnthropic, isAllowedAnthropicBaseUrl } from '@api/lib/anthropic-fetch'
+import {
+  anthropicMessagesUrl,
+  fetchAnthropic,
+  isAllowedAnthropicBaseUrl,
+  resolveAnthropicCredentials
+} from '@api/lib/anthropic-fetch'
 import type { Bindings } from '@api/types/bindings'
 import {
   allNameTerms,
@@ -110,13 +115,13 @@ const generate = async (
   input: TitleInput,
   options: { model: ExtractionModel; timeoutMs: number; fetcher: TitleFetcher }
 ): Promise<GeneratedTitle> => {
-  const baseUrl = env.ANTHROPIC_BASE_URL
-  const token = env.ANTHROPIC_AUTH_TOKEN
+  const credentials = await resolveAnthropicCredentials(env)
   // 接続先かトークンが未登録の環境（登録前のステージング・本番）では呼ばず、今の形のタイトルのまま登録する
-  if (baseUrl === undefined || baseUrl === '' || token === undefined || token === '') {
+  if (credentials === undefined) {
     console.warn('Title generation is not configured')
     return { ok: false, reason: 'not_configured' }
   }
+  const { baseUrl, token } = credentials
   // 許可しない接続先は未設定と同じ扱いにし、トークンを送らない
   if (!isAllowedAnthropicBaseUrl(baseUrl, env.ENVIRONMENT)) return failure('not_configured')
   const rows = await loadExampleRows(env).catch(() => undefined)

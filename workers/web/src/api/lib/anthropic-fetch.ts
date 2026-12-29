@@ -1,8 +1,37 @@
 // Anthropic Messages API への外向き通信を安全にする共通処理（抽出・タイトル生成・抽出評価）。
-// トークンは x-api-key / Authorization で送るため、接続先の検査とリダイレクトの遮断をここに集める。
+// トークンは x-api-key / Authorization で送るため、秘密値の解決・接続先の検査・リダイレクトの遮断をここに集める。
+
+import type { Bindings, SecretValue } from '@api/types/bindings'
 
 /** 通信の差し替え口 */
 export type AnthropicFetcher = (url: string, init: RequestInit) => Promise<Response>
+
+/**
+ * Worker secret（文字列）と Secrets Store のバインディングのどちらからも値を読む。
+ * 未設定・空白だけの値・取得の失敗はすべて undefined にし、呼び出し側で未設定として扱う。
+ */
+export const resolveSecretValue = async (binding: SecretValue | undefined): Promise<string | undefined> => {
+  if (binding === undefined) return undefined
+  if (typeof binding === 'string') return binding.trim() === '' ? undefined : binding
+  try {
+    const value = await binding.get()
+    return typeof value === 'string' && value.trim() !== '' ? value : undefined
+  } catch {
+    // 例外の本文は秘密値を含み得るため、値も例外もログに出さない
+    return undefined
+  }
+}
+
+/** 接続先とトークンを読む。片方でも読めなければ undefined。接続先の検査（isAllowedAnthropicBaseUrl）は呼び出し側で行う。 */
+export const resolveAnthropicCredentials = async (
+  env: Pick<Bindings, 'ANTHROPIC_BASE_URL' | 'ANTHROPIC_AUTH_TOKEN'>
+): Promise<{ baseUrl: string; token: string } | undefined> => {
+  const [baseUrl, token] = await Promise.all([
+    resolveSecretValue(env.ANTHROPIC_BASE_URL),
+    resolveSecretValue(env.ANTHROPIC_AUTH_TOKEN)
+  ])
+  return baseUrl === undefined || token === undefined ? undefined : { baseUrl, token }
+}
 
 // ホスト名の検査だけを行う（Workers では名前解決の結果は検査できない）。
 // URL パーサーが 10 進・16 進などの表記を 4 組の 10 進に直すので、IPv4 はこの形だけを見ればよい。
