@@ -1,5 +1,5 @@
 import type { DiscordDeliveryResult, DiscordStatus } from '@biccame/shared/bot'
-import { type ClefModel, ClefModelSchema } from '@biccame/shared/event-detect/clef'
+import type { ClefModel } from '@biccame/shared/event-detect/clef'
 import { Link } from '@tanstack/react-router'
 import dayjs from 'dayjs'
 import { CheckCircle2, Inbox, Pencil, RefreshCw, Send, XCircle } from 'lucide-react'
@@ -7,7 +7,7 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 import { BotActionConfirmation } from '@/components/admin/bot-action-confirmation'
-import { ExtractionModelRow } from '@/components/admin/bot-extraction-model-row'
+import { ExtractionModelRow, JudgeModelRow } from '@/components/admin/bot-extraction-model-row'
 import { BotSettingRow, BotSettingsLayout } from '@/components/admin/bot-settings-layout'
 import { EventThresholdRows, FieldThresholdRows } from '@/components/admin/bot-threshold-rows'
 import {
@@ -16,13 +16,14 @@ import {
   type ThresholdKey
 } from '@/components/admin/field-threshold-form'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   useAdminBotConfiguration,
   useAdminBotConnection,
+  useAdminBotModels,
   useAdminBotStatus,
   useAdminBotTest
 } from '@/hooks/use-admin-bot'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { cn } from '@/lib/utils'
 
 const CONNECTION_LABELS: Record<DiscordStatus['connection'], string> = {
@@ -89,10 +90,15 @@ const notifyTestResult = (result: DiscordDeliveryResult) => {
   toast.error('テスト送信に失敗しました', { description: result.kind })
 }
 
+const ADMIN_BOT_STATUS_DETAIL_ERROR_TOAST_ID = 'admin-bot-status-detail-error'
+
 /** 接続確認の結果を知らせる。確認の要求そのものの失敗は useAdminBotConnection が知らせる。 */
 const notifyConnectionResult = (discord: DiscordStatus | null) => {
   if (discord === null) {
-    toast.error('接続を確認できませんでした', { description: '設定を取得できない' })
+    toast.error('接続を確認できませんでした', {
+      id: ADMIN_BOT_STATUS_DETAIL_ERROR_TOAST_ID,
+      description: '設定を取得できない'
+    })
     return
   }
   if (discord.connection === 'connected') {
@@ -107,8 +113,18 @@ export const BotManagement = () => {
   const test = useAdminBotTest()
   const connection = useAdminBotConnection()
   const configuration = useAdminBotConfiguration()
+  const loadError = status.isError ? '設定を取得できませんでした。接続確認から再試行できます。' : undefined
+  useErrorToast(loadError, { id: 'admin-bot-status-error' })
+  useErrorToast(status.data?.error, { id: ADMIN_BOT_STATUS_DETAIL_ERROR_TOAST_ID })
   // 設定は読み取り専用で表示し、「編集」を押した間だけ入力欄を出す。
   const [editing, setEditing] = useState(false)
+  // モデル一覧は編集に入ってから取得する。
+  const modelsQuery = useAdminBotModels(editing)
+  const modelsErrorMessage =
+    modelsQuery.data === undefined
+      ? 'ゲートウェイからモデル一覧を取得できませんでした。既定候補または手入力で設定できます。'
+      : 'モデル一覧の再取得に失敗しました。直前に取得した一覧を表示しています。'
+  useErrorToast(editing && modelsQuery.isError ? modelsErrorMessage : undefined, { id: 'admin-bot-models-error' })
   const editButton = useRef<HTMLButtonElement>(null)
   const modelTrigger = useRef<HTMLButtonElement>(null)
   const [selectedModel, setSelectedModel] = useState<ClefModel | null>(null)
@@ -217,7 +233,6 @@ export const BotManagement = () => {
     >
       <div aria-live='polite' className='mb-5 text-sm'>
         {status.isPending && <p className='text-muted-foreground'>設定を取得しています。</p>}
-        {status.isError && <p className='text-destructive'>設定を取得できませんでした。接続確認から再試行できます。</p>}
         {status.data && (
           <p className='text-muted-foreground'>
             設定取得: {dayjs(status.data.fetchedAt).format('YYYY/MM/DD HH:mm:ss')}
@@ -286,7 +301,6 @@ export const BotManagement = () => {
                 )}
               </BotSettingRow>
             </dl>
-            {status.data.error && <p className='mt-3 text-sm text-destructive'>{status.data.error}</p>}
           </section>
           <section>
             <h2 className='mb-2 text-lg font-semibold md:text-xl'>機能の設定</h2>
@@ -323,31 +337,13 @@ export const BotManagement = () => {
               <BotSettingRow label='処理Queue'>
                 <SettingFlag enabled={status.data.webhook.queueConfigured} configured />
               </BotSettingRow>
-              <BotSettingRow label='判定モデル' className='sm:items-center'>
-                {editing ? (
-                  <Select
-                    value={selectedModel === null ? status.data.webhook.model : selectedModel}
-                    disabled={configuration.isPending}
-                    onValueChange={(value) => {
-                      const model = ClefModelSchema.safeParse(value)
-                      if (model.success) setSelectedModel(model.data)
-                    }}
-                  >
-                    <SelectTrigger ref={modelTrigger} aria-label='判定モデル' className='w-40'>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ClefModelSchema.options.map((model) => (
-                        <SelectItem key={model} value={model}>
-                          {model}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  status.data.webhook.model
-                )}
-              </BotSettingRow>
+              <JudgeModelRow
+                value={selectedModel === null ? status.data.webhook.model : selectedModel}
+                editing={editing}
+                disabled={configuration.isPending}
+                triggerRef={modelTrigger}
+                onChange={setSelectedModel}
+              />
               <ExtractionModelRow
                 value={extractionDraft === null ? status.data.webhook.extractionModel : extractionDraft.value}
                 customMode={extractionDraft?.customMode === true}
@@ -355,6 +351,13 @@ export const BotManagement = () => {
                 editing={editing}
                 disabled={configuration.isPending}
                 onChange={(value, customMode) => setExtractionDraft({ value, customMode })}
+                models={modelsQuery.data?.models}
+                modelsLoading={modelsQuery.isFetching}
+                onRefreshModels={() => {
+                  void modelsQuery.refetch().then((result) => {
+                    if (result.isError) toast.error(modelsErrorMessage, { id: 'admin-bot-models-error' })
+                  })
+                }}
               />
               {savedEventThresholds && <EventThresholdRows saved={savedEventThresholds} {...thresholdRows} />}
             </dl>

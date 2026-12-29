@@ -278,6 +278,8 @@ const EXTRACTION_HTTP_DETAIL_LABELS = {
   context_length_exceeded: '入力長・トークン上限超過',
   invalid_api_key: 'APIキー不正',
   content_filtered: 'コンテンツフィルタにより拒否',
+  invalid_tool_schema: 'ツール定義のスキーマが不正・非対応',
+  unsupported_parameter: 'リクエストに非対応の項目がある',
   invalid_request_error: 'リクエスト形式が不正',
   authentication_error: '認証エラー',
   permission_error: '権限エラー',

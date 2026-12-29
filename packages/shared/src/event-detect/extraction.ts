@@ -145,30 +145,33 @@ export const extractionSystem = [
   'キーホルダ―など長音の誤表記もキーホルダーとして認識してください。アクリルだけではキーホルダーやスタンドと決めません。'
 ].join('\n')
 
+/**
+ * input_schema には、どの接続先でも通る語（type / properties / items / enum / required / additionalProperties）だけを使う。
+ * 件数・長さ・重複の制約（maxItems・maxLength・uniqueItems など）は、厳格なスキーマ検証を行う接続先が HTTP 400 で拒否しうる。
+ * 制約は説明文でモデルへ伝え、強制は validateEventExtraction で行う。
+ */
 export const extractionTool = {
   name: 'answer',
-  description: '配布物ごとの候補を返す',
+  description:
+    '配布物ごとの候補を返す。eventsは20件以内、itemは200文字以内、evidenceは1件以上20件以内。storesとcharacterIdsに同じ値を重複して入れない',
   input_schema: {
     type: 'object',
     properties: {
       events: {
         type: 'array',
-        maxItems: 20,
         items: {
           type: 'object',
           properties: {
-            item: { type: 'string', maxLength: 200 },
+            item: { type: 'string' },
             stores: {
               type: 'array',
-              uniqueItems: true,
               items: { type: 'string', enum: detectionStores.map((store) => store.id) }
             },
             characterIds: {
               type: 'array',
-              uniqueItems: true,
               items: { type: 'string', enum: detectionCharacters.map((character) => character.id) }
             },
-            evidence: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string' } }
+            evidence: { type: 'array', items: { type: 'string' } }
           },
           required: ['item', 'stores', 'characterIds', 'evidence'],
           additionalProperties: false

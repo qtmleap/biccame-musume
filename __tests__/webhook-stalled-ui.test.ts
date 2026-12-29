@@ -174,7 +174,8 @@ describe('詳細画面: 選択中の候補の状態と更新時刻で再実行�
       expect(webhookLastErrorLabel(value), value).toBe(value)
     }
     const markup = await renderDetail({ ...baseJob, status: 'failed', lastError: 'processing_failed:title:TypeError' })
-    expect(markup).toContain('処理エラー: processing_failed:title:TypeError（タイトルの生成で失敗）')
+    // エラー文は DOM に描かず、トーストで知らせる（配線は error-toast.test.ts）。
+    expect(markup).not.toContain('処理エラー')
   })
 
   test('処理エラーの表示: 抽出APIの HTTP エラーと抽出系の固有コードは日本語を添える', async () => {
@@ -188,14 +189,6 @@ describe('詳細画面: 選択中の候補の状態と更新時刻で再実行�
     ]) {
       expect(webhookLastErrorLabel(value), value).toBe(`${value}（${description}）`)
     }
-    const markup = await renderDetail({
-      ...baseJob,
-      status: 'failed',
-      lastError: 'extraction_http_400:credit_balance_too_low'
-    })
-    expect(markup).toContain(
-      '処理エラー: extraction_http_400:credit_balance_too_low（イベント抽出API HTTP 400: クレジット残高不足）'
-    )
   })
 
   test('画面の配線: 選択中のジョブの updatedAt と現在時刻を、可否と確認の説明の両方に渡す', async () => {

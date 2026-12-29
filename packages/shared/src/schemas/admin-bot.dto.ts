@@ -46,3 +46,17 @@ export const AdminBotConfigurationResponseSchema = z.strictObject({
 })
 export const AdminBotConfigurationErrorSchema = z.strictObject({ error: z.literal('configuration_unavailable') })
 export type AdminBotConfigurationRequest = z.infer<typeof AdminBotConfigurationRequestSchema>
+
+/** 抽出モデルの候補。接続先（LLM ゲートウェイ）の一覧から、保存できる形式の ID だけを返す。 */
+export const AdminBotModelSchema = z.strictObject({
+  id: ExtractionModelSchema,
+  displayName: z.string().nonempty().optional()
+})
+export type AdminBotModel = z.infer<typeof AdminBotModelSchema>
+export const AdminBotModelsResponseSchema = z.strictObject({
+  models: z.array(AdminBotModelSchema)
+})
+export type AdminBotModelsResponse = z.infer<typeof AdminBotModelsResponseSchema>
+export const AdminBotModelsErrorSchema = z.strictObject({
+  error: z.enum(['models_not_configured', 'models_unavailable'])
+})

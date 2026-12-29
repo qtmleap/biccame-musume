@@ -17,8 +17,10 @@ import { EventListPagination } from '@/components/admin/event-list-pagination'
 import { FilterHeader } from '@/components/common/filter-header'
 import { EventStatusFilter } from '@/components/events/event-status-filter'
 import { EventStoreFilter } from '@/components/events/event-store-filter'
+import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCloudflareAccess } from '@/hooks/use-cloudflare-access'
+import { useErrorToast } from '@/hooks/use-error-toast'
 import { useAdminEvents, useDeleteEvent } from '@/hooks/use-events'
 import { cn } from '@/lib/utils'
 import { EVENT_CATEGORY_LABELS, EVENT_LIST_LABELS, FILTER_LABELS } from '@/locales/app.content'
@@ -65,7 +67,7 @@ const EventVerificationFilter = ({ value, counts, onChange }: EventVerificationF
  * イベント一覧
  */
 export const EventList = () => {
-  const { data: events = [], isLoading, error } = useAdminEvents()
+  const { data: events = [], isLoading, error, refetch } = useAdminEvents()
   const deleteEvent = useDeleteEvent()
   const { isAuthenticated } = useCloudflareAccess()
   const [activeTab, setActiveTab] = useAtom(eventListActiveTabAtom)
@@ -76,6 +78,7 @@ export const EventList = () => {
   const perPage = 12
 
   const page = pages[activeTab]
+  useErrorToast(error ? 'イベント一覧の取得に失敗しました' : undefined, { id: 'admin-events-error' })
 
   const setPage = (p: number) => {
     setPages((prev) => ({ ...prev, [activeTab]: p }))
@@ -147,7 +150,10 @@ export const EventList = () => {
   if (error) {
     return (
       <div className='rounded-lg border p-6 text-center'>
-        <p className='text-sm text-destructive'>エラーが発生しました</p>
+        <p className='text-sm text-muted-foreground'>イベント一覧を表示できません</p>
+        <Button className='mt-4' variant='outline' onClick={() => refetch()}>
+          再試行
+        </Button>
       </div>
     )
   }

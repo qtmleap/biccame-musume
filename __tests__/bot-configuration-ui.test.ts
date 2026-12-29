@@ -1,13 +1,13 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { type FieldThresholds, resolveFieldThresholds } from '@biccame/shared/event-detect/detection'
-import type { AdminBotStatus } from '@biccame/shared/schemas/admin-bot.dto'
-import { DEFAULT_EXTRACTION_MODEL } from '@biccame/shared/schemas/webhook.dto'
+import type { AdminBotModel, AdminBotStatus } from '@biccame/shared/schemas/admin-bot.dto'
+import { DEFAULT_EXTRACTION_MODEL, EXTRACTION_MODEL_PRESETS } from '@biccame/shared/schemas/webhook.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { toast } from 'sonner'
-import { ExtractionModelRow } from '@/components/admin/bot-extraction-model-row'
+import { ExtractionModelRow, extractionModelOptions } from '@/components/admin/bot-extraction-model-row'
 import { BotManagement } from '@/components/admin/bot-management'
 import { EXTRACTION_MODEL_EMPTY_ERROR } from '@/components/admin/field-threshold-form'
 import {
@@ -145,7 +145,11 @@ test('抽出・タイトルモデルは読み取り専用で開き、プリセ�
 })
 
 /** 「編集」を押した後の抽出・タイトルモデルの行。 */
-const renderEditingExtractionModel = (value: string, error?: string) =>
+const renderEditingExtractionModel = (
+  value: string,
+  error?: string,
+  gateway: { models?: readonly AdminBotModel[]; modelsLoading?: boolean; onRefreshModels?: () => void } = {}
+) =>
   settingMarkup(
     renderToStaticMarkup(
       createElement(ExtractionModelRow, {
@@ -154,7 +158,8 @@ const renderEditingExtractionModel = (value: string, error?: string) =>
         error,
         editing: true,
         disabled: false,
-        onChange: () => {}
+        onChange: () => {},
+        ...gateway
       })
     ),
     '抽出・タイトルモデル'
@@ -185,6 +190,53 @@ test('抽出・タイトルモデルの不正な入力は、エラーを出し�
   expect(input).toContain('aria-describedby="extraction-model-error"')
   expect(row).toContain('id="extraction-model-error" role="alert"')
   expect(row).toContain(EXTRACTION_MODEL_EMPTY_ERROR)
+})
+
+const gatewayModels: readonly AdminBotModel[] = [
+  { id: 'gpt-5.4' },
+  { id: 'claude-opus-5-6-20261201', displayName: 'Claude Opus 5.6' }
+]
+
+test('ゲートウェイの一覧があれば候補にし、表示名があればIDと併記する', () => {
+  expect(extractionModelOptions(gatewayModels)).toEqual([
+    { id: 'gpt-5.4', label: 'gpt-5.4' },
+    { id: 'claude-opus-5-6-20261201', label: 'Claude Opus 5.6 (claude-opus-5-6-20261201)' }
+  ])
+})
+
+test('ゲートウェイの一覧が未取得か空なら既定の候補を出す', () => {
+  for (const models of [undefined, []]) {
+    expect(extractionModelOptions(models)).toEqual(EXTRACTION_MODEL_PRESETS.map((id) => ({ id, label: id })))
+    expect(renderEditingExtractionModel(DEFAULT_EXTRACTION_MODEL, undefined, { models })).not.toContain('<input')
+    expect(renderEditingExtractionModel('gpt-5.4', undefined, { models })).toContain('value="gpt-5.4"')
+  }
+})
+
+test.each(gatewayModels.map(({ id }) => id))('ゲートウェイの一覧にあるモデル%sは手入力にしない', (id) => {
+  const row = renderEditingExtractionModel(id, undefined, { models: gatewayModels })
+  expect(row).toContain('role="combobox"')
+  expect(row).not.toContain('<input')
+})
+
+test('ゲートウェイの一覧に無い保存値は手入力欄に出す', () => {
+  const row = renderEditingExtractionModel('claude-sonnet-5-7', undefined, { models: gatewayModels })
+  expect(row).toContain('value="claude-sonnet-5-7"')
+})
+
+test('モデル一覧の再取得ボタンは、指定したときだけ出し、取得中は回転して押せない', () => {
+  expect(renderEditingExtractionModel(DEFAULT_EXTRACTION_MODEL)).not.toContain('モデル一覧を再取得')
+  const refreshButton = (modelsLoading: boolean) => {
+    const row = renderEditingExtractionModel(DEFAULT_EXTRACTION_MODEL, undefined, {
+      modelsLoading,
+      onRefreshModels: () => {}
+    })
+    return row?.match(/<button\b[^>]*aria-label="モデル一覧を再取得"[^>]*>.*?<\/button>/)?.[0]
+  }
+  expect(refreshButton(false)).toBeDefined()
+  expect(refreshButton(false)).not.toContain('animate-spin')
+  expect(refreshButton(false)).not.toContain('disabled=""')
+  expect(refreshButton(true)).toContain('animate-spin')
+  expect(refreshButton(true)).toContain('disabled=""')
 })
 
 test('設定を取得するまでは編集も保存もできない', async () => {

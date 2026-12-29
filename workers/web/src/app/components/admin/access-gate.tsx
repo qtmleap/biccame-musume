@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { LoadingFallback } from '@/components/common/loading-fallback'
 import { Button } from '@/components/ui/button'
 import { useCloudflareAccess } from '@/hooks/use-cloudflare-access'
+import { useErrorToast } from '@/hooks/use-error-toast'
 
 type AccessGateProps = {
   children: ReactNode
@@ -14,6 +15,7 @@ type AccessGateProps = {
  */
 export const AccessGate = ({ children }: AccessGateProps) => {
   const { isLoading, isAuthenticated, error } = useCloudflareAccess()
+  useErrorToast(error && `認証状態を確認できませんでした: ${error}`, { id: 'cloudflare-access-error' })
 
   if (isLoading) {
     return <LoadingFallback />
@@ -33,10 +35,7 @@ export const AccessGate = ({ children }: AccessGateProps) => {
             <ShieldAlert className='size-8 animate-pulse text-warning' />
           </div>
           <h1 className='mb-2 text-xl font-bold text-foreground'>認証が必要です</h1>
-          <p className='mb-6 text-sm text-muted-foreground'>
-            このページにアクセスするには管理者権限が必要です。
-            {error && <span className='mt-2 block text-destructive'>{error}</span>}
-          </p>
+          <p className='mb-6 text-sm text-muted-foreground'>このページにアクセスするには管理者権限が必要です。</p>
           <Button
             onClick={handleLogin}
             aria-label='Cloudflare Access でログイン'

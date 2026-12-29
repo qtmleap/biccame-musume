@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import { readFile } from 'node:fs/promises'
 import type { Event } from '@biccame/shared/schemas/event.dto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { EventPostList } from '@/components/admin/event-post-list'
+import * as errorToastHook from '@/hooks/use-error-toast'
 import { ADMIN_WEBHOOK_EVENTS_QUERY_KEY } from '@/hooks/use-events'
 import { eventsEndpoints } from '@/utils/client/events'
 
@@ -74,7 +75,14 @@ test('既存のページングで1ページ12件に制限する', async () => {
 test('空・読み込み・失敗を表示する', async () => {
   expect(await renderList([])).toContain('Webhookから作成されたイベントはありません')
   expect(await renderList('pending')).toContain('イベントを取得しています')
-  expect(await renderList('error')).toContain('更新から再試行できます')
+  // エラー文言はトーストで出すため、DOM には再試行の案内だけを中立色で残す。
+  const useErrorToast = spyOn(errorToastHook, 'useErrorToast')
+  const errorMarkup = await renderList('error')
+  expect(useErrorToast).toHaveBeenCalledWith('イベントを取得できませんでした', { id: 'admin-webhook-events-error' })
+  useErrorToast.mockRestore()
+  expect(errorMarkup).toContain('「更新」から再試行できます')
+  expect(errorMarkup).not.toContain('イベントを取得できませんでした')
+  expect(errorMarkup).not.toContain('text-destructive')
 })
 
 test('管理導線と認証・クライアント契約を保つ', async () => {
